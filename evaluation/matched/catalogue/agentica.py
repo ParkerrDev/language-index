@@ -21,12 +21,12 @@ from . import step
 NAME = "Agentica"
 KEY = "agentica"
 NOTE = "Bytecode for Agentica's C VM with the JIT at its default. Int traps on overflow."
-VERSION = "0.48.0"
+VERSION = "0.49.0"
 SOURCE = "https://github.com/agentica-lang/agentica"
-REVISION = "6db9c7afa5188bc4594efbbc1900c94b57d8f86c"
+REVISION = "4c91f4e9b3475dd78ba69b599cd033591deb1461"
 LICENSE = "Apache-2.0 WITH LLVM-exception"
 TOOL = "dist/bin/agentica"
-DIGEST = "0975ef2f9650c5b3c8004343582c9e389ac54b68489bbf0ac79883310e48fd99"
+DIGEST = "7bf2dc00ea6869dd3fc20d603843173143183d9f7806032e1003ef42cda5731e"
 ARTIFACT = "suite.agcb"
 LAUNCH = ["{tools}/dist/bin/agentica", "run", "--", "suite.agcb"]
 RUN_ENV = {}

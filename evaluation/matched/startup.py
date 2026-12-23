@@ -23,17 +23,28 @@ from .ports import CATALOGUE
 from .toolchains import channel, plan
 from . import catalogue
 
-BLOCKS = 20
 ARGS = ["0", "123"]
 ANSWER = b"28\n"
-PROTOCOL = {"version": 1, "blocks": BLOCKS, "args": ARGS, "answer": ANSWER.decode()}
 
 
-def schedule(names, field=LANGS):
+def samples(edition=EDITION):
+    """Measured launches per entry and session. The leaders differ by a few microseconds,
+    so edition 12 takes fifteen times the samples of the editions before it."""
+    return 300 if edition >= 12 else 20
+
+
+BLOCKS = samples()
+
+
+def protocol(blocks=BLOCKS):
+    return {"version": 1, "blocks": blocks, "args": ARGS, "answer": ANSWER.decode()}
+
+
+def schedule(names, field=LANGS, blocks=BLOCKS):
     """Keep the full permutation even when running a local subset."""
     for session in (1, 2):
         rng = random.Random(f"startup-1/{session}")
-        for block in range(-1, BLOCKS):
+        for block in range(-1, blocks):
             if block < 0 or block % 2 == 0:
                 order = rng.sample(list(field), len(field))
             else:
@@ -43,9 +54,9 @@ def schedule(names, field=LANGS):
                     yield session, block, name
 
 
-def summarize(rows, names, field=LANGS):
-    samples = {n: {1: [], 2: []} for n in names}
-    for (session, block, name), row in zip(schedule(names, field), rows, strict=True):
+def summarize(rows, names, field=LANGS, blocks=BLOCKS):
+    times = {n: {1: [], 2: []} for n in names}
+    for (session, block, name), row in zip(schedule(names, field, blocks), rows, strict=True):
         if (
             len(row) != 5
             or row[:3] != [session, block, name]
@@ -55,17 +66,18 @@ def summarize(rows, names, field=LANGS):
         ):
             raise ValueError("invalid startup trial")
         if block >= 0:
-            samples[name][session].append(row[3])
+            times[name][session].append(row[3])
     return {
         n: mean(median(v) for v in sessions.values()) / 1e6
-        for n, sessions in samples.items()
+        for n, sessions in times.items()
     }
 
 
 def validate(raw, batch, archive_sha):
     result = json.loads(gzip.decompress(raw))
+    blocks = samples(batch["protocol"]["edition"])
     if (
-        result["protocol"] != PROTOCOL
+        result["protocol"] != protocol(blocks)
         or result["archive"] != archive_sha
         or any(
             result[k] != batch[k] for k in ("meter", "cpu", "model", "system", "env", "nice")
@@ -83,11 +95,11 @@ def validate(raw, batch, archive_sha):
     field = field_for(batch["protocol"]["edition"])
     if set(field) != set(batch["entries"]):
         raise ValueError("incomplete startup field")
-    values = summarize(result["rows"], field, field)
+    values = summarize(result["rows"], field, field, blocks)
     return {
         "ms": values,
         "finished": result["finished"],
-        "blocks": BLOCKS,
+        "blocks": blocks,
         "host": result["host"],
         "sha256": sha(raw),
     }
@@ -123,7 +135,7 @@ def collect(root, out, meter, tools, cpu, archive=None):
     """Archive only launch timings, result digests and aggregate host conditions."""
     rows = []
     info = {
-        "protocol": PROTOCOL,
+        "protocol": protocol(),
         "cpu": cpu,
         "env": ENV,
         "system": platform.platform(),

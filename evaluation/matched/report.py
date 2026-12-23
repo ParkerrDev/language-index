@@ -72,6 +72,7 @@ def validate(data):
             data["entries"]["ZeroLang"]["version"].startswith("zero 0.3.4 "),
             "ZeroLang source compiler",
         )
+    if 2 <= edition <= 10:
         require(
             data["entries"]["Blood (bawk)"]["version"].startswith("bawk "),
             "Blood interpreter",

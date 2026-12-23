@@ -584,5 +584,13 @@
   "license": "Apache-2.0",
   "logo": "hlang.png",
   "color": "#c8234f"
+ },
+ "Ultra": {
+  "impl": "Ultra",
+  "site": "https://ultra.leostera.dev/",
+  "source": "https://github.com/leostera/ultralang",
+  "license": "None stated",
+  "logo": "ultra.svg",
+  "color": "#ffad38"
  }
 }

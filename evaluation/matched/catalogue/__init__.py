@@ -28,6 +28,7 @@ command. A relative path in that command is resolved against folder.
 Toolchains live in $AGENT_TOOLS/<NAME>/, where NAME is the module's NAME.
 """
 
+from functools import cache
 from hashlib import sha256
 from importlib import import_module
 import os
@@ -77,6 +78,7 @@ MODULES = (
     "sweat",
     "tacit",
     "truss",
+    "ultra",
     "ultraviolet",
     "vera",
     "vibelang",
@@ -91,11 +93,16 @@ def tools(module):
     if not root:
         raise ValueError("set AGENT_TOOLS to the catalogue toolchains folder")
     folder = Path(root).resolve(strict=True) / module.NAME
-    exe = folder / module.TOOL
-    found = sha256(exe.read_bytes()).hexdigest()
-    if found != module.DIGEST:
-        raise ValueError(f"expected {module.NAME} {module.VERSION} at {exe}")
+    verify(folder / module.TOOL, module.DIGEST, f"{module.NAME} {module.VERSION}")
     return folder
+
+
+@cache
+def verify(exe, digest, label):
+    """Check a tool once per process. The timed loop asks for it before every launch, and
+    reading a compiler of many megabytes there would empty the caches for that entry alone."""
+    if sha256(exe.read_bytes()).hexdigest() != digest:
+        raise ValueError(f"expected {label} at {exe}")
 
 
 def deliver(channel, args):

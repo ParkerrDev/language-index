@@ -76,13 +76,14 @@ def channel(lang, args):
     return argv, options
 
 
-SHORT = 8  # The first edition that measures Metal's short procedures.
+SHORT = 8  # The first edition that measures Metal's short procedures, dense since edition 12.
 OMEGA_UPDATE = 9  # The first edition that prepares Omega 4c2401362 with binary-search dispatch.
 OMEGA_SHORT = omega.OMEGA_SHORT  # The first edition that prepares Omega short {} blocks.
 
 
 def files(lang, edition=None):
-    """The sources of one entry. An edition before 8 gets the Metal port it measured."""
+    """The sources of one entry. An edition before 8 gets the Metal port it measured.
+    Later frozen editions keep theirs in frozen.json.gz."""
     if lang == "Blood (bawk)":
         return files("AWK")
     if lang == "Metal" and (edition is None or edition >= SHORT):

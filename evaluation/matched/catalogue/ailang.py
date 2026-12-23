@@ -31,12 +31,12 @@ from . import step
 NAME = "AILANG"
 KEY = "ailang"
 NOTE = "Runs on its bytecode VM, the route its guides name for programs another process launches. Each launch parses, checks and compiles the file."
-VERSION = "1.4.1"
+VERSION = "1.5.0"
 SOURCE = "https://github.com/sunholo-data/ailang"
-REVISION = "9f6afb7d1b7702dc61a8347967d5b57d1fd1e377"
+REVISION = "7e86a513ee1b3e72ca0ccd7cb8b7831d3ab1096e"
 LICENSE = "Apache-2.0"
 TOOL = "ailang"
-DIGEST = "06b844402ccbcf05073663c7ce1e90aa3355aef92dd2520ff862884a458d785b"
+DIGEST = "6db424358b5fcbd5320706c6b3cd2541f59f837aed01a7d333f117ab36242fa2"
 ARTIFACT = "suite.ail"
 LAUNCH = ["{tools}/ailang", "run", "--caps", "IO,Env", "--bytecode", "suite.ail", "--"]
 RUN_ENV = {}

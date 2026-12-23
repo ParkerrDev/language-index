@@ -36,5 +36,6 @@ The website serves these files locally. The navigation uses the white [GitHub In
 * [SEMAPRAX](https://github.com/wavect/semaprax) uses the [avatar](https://avatars.githubusercontent.com/u/47505194?v=4&s=96) of its [organization](https://github.com/wavect).
 * [Lumen](https://github.com/alliecatowo/lumen/blob/89d81013dc5486bd66ba0b5023007c123350de19/docs/public/logo.svg) uses its project logo, and [ilo](https://ilo-lang.ai/favicon.svg) uses its site icon.
 * [Prove](https://code.botwork.se/Botwork/prove/src/commit/ba22fd6d2807337c0624b347a8018cfd7dd4077d/docs/assets/icon.png) uses the icon from its documentation, which is under the [Apache-2.0 license](https://code.botwork.se/Botwork/prove/src/commit/ba22fd6d2807337c0624b347a8018cfd7dd4077d/docs/LICENSE).
+* [Ultra](https://ultra.leostera.dev/assets/ultra.svg) uses its site icon.
 
 Ada, Pascal and Tcl have local text labels in place of project logos. Astra, Clank, LLMLang, Lom, Millipede, NanoLang, Tacit and Truss use neutral text labels, because their projects publish no mark of their own.

@@ -24,7 +24,7 @@
 <li>Each language uses its default integer behaviour and its documented release build.</li>
 <li>Layout follows the language's own formatter, so token counts are not tuned by hand.</li>
 <li>No program calls into another language.</li>
-<li>Variable and function names are the same everywhere.</li>
+<li>Variable and function names follow the shared programs. The exception is Metal, whose short forms only have single-letter registers, which can save tokens over a named variable.</li>
 <li>The site is run by the author of Metal, which is ranked here. That is why every source file, input, answer and timing is published, and why the build that produces this site is public.</li>
 </ul>
 
@@ -41,6 +41,9 @@
 <p>Edition 8 keeps the 84 languages of edition 7 and changes two things. Metal's programs use its short procedures, a form added to the language after edition 7 because of its code size result, and its driver writes its output once. Memory is read exactly: before, every small program read about 0.5 MB, which was the timer's own size. The <a href="{{repo}}/blob/master/evaluation/matched/edition8.md">edition 8 notes</a> give the reasons and the evidence. Edition 7 stays in the table below.</p>
 <p>Edition 9 adds Goose, Ultraviolet, VibeLang, Idris and F*, and the community submissions Sweat and BuildLang, for 91 languages, and takes two changes from Omega's author: the newest compiler its repository commits, and a driver that finds the program by halving, as Metal's has since edition 8. Bend is left out: its only integer type is unsigned 32-bit, and 20 of the 96 programs need negative values or values past 2^32. Rattle has no newer commit, so it runs the same build again. The <a href="{{repo}}/blob/master/evaluation/matched/edition9.md">edition 9 notes</a> pin every version.</p>
 <p>Edition 10 adds <a href="https://vlang.io/">V</a> and reruns all 92 entries. The <a href="{{repo}}/blob/master/evaluation/matched/edition10.md">edition 10 notes</a> describe the production build and measurement plan.</p>
+<p>Edition 11 moves every entry to its newest version, replaces an AWK interpreter written in Blood with Blood itself, and adds H, for 93 entries. The <a href="{{repo}}/blob/master/evaluation/matched/edition11.md">edition 11 notes</a> list every version.</p>
+<p>Edition 12 adds <a href="https://ultra.leostera.dev/">Ultra</a>, for 94 entries, and corrects a measurement error. Editions 6 to 11 read and hashed a catalogue language's compiler right before each of its timed launches, which slowed that launch by about 80 microseconds. C, Metal, Omega and the other entries outside the catalogue had no such step. For the fastest programs that is about a third of the time, so those editions do not support ranking Metal or Omega above Sweat or BuildLang in speed or startup. Edition 12 also takes fifteen times the startup samples, updates ten entries and measures Metal's new dense short form, which was designed after a study of the leading entries. The <a href="{{repo}}/blob/master/evaluation/matched/edition12.md">edition 12 notes</a> give the evidence.</p>
+<p>Read the edition 12 leads with care. The four fastest starters, Metal, BuildLang, Sweat and Omega, are within about 7 microseconds of each other in 270, and Metal's lead over BuildLang there is within the noise. In processor time Metal leads Sweat by under 1%. Metal's leads in run time (about 4% over Sweat), memory and tokens are larger. All of it comes from one build of each language on one shared laptop.</p>
 <table class="plain"><thead><tr><th>Edition</th><th>Finished</th><th class="num">Languages</th><th>Data</th><th>SHA-256</th></tr></thead><tbody>{{history}}</tbody></table>
 
 <h2 id="run">Run it yourself</h2>

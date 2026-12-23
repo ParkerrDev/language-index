@@ -25,12 +25,12 @@ from . import step
 NAME = "Calor"
 KEY = "calor"
 NOTE = "Transpiled to C# and built like the C# entry. Calor wraps arithmetic in checked, so overflow traps."
-VERSION = "0.34.0"
+VERSION = "0.35.0"
 SOURCE = "https://github.com/juanmicrosoft/calor"
-REVISION = "d839bb2ce772074e3eed7565766631ed0a884ace"
+REVISION = "8f992a6179ba8e25f33307f9c940fc461d0d87c6"
 LICENSE = "Apache-2.0"
 TOOL = "calor"
-DIGEST = "cc7e35f98dacec9d43148806b9f6190f821ae43c86dca0ef8de81341effce766"
+DIGEST = "2945818f20ffbbc96990c92818e47c1be714a6aebea110dd4d2543e40a3165c4"
 ARTIFACT = "out/Suite.dll"
 LAUNCH = ["dotnet", "out/Suite.dll"]
 RUN_ENV = {}

@@ -27,12 +27,12 @@ from . import step
 NAME = "Faber"
 KEY = "faber"
 NOTE = "Native release build through Cranelift. Each string kernel encodes its input once into a byte list."
-VERSION = "1.41.0"
+VERSION = "1.42.0"
 SOURCE = "https://github.com/faberlang/faber"
-REVISION = "d3782bfd21ee710b0ee4932a9daba01652012ce6"
+REVISION = "99042d2082163fd075693d37988b6843fa24ebf2"
 LICENSE = "MIT OR Apache-2.0"
 TOOL = "bin/faber"
-DIGEST = "dec413e67480218fee4f4bd9fec4cf9c7de2c902b7dedd3e0a3aae9e1c5ccf28"
+DIGEST = "f54fbc4b5e02f7ed4ae10adc33a8810cbe3604fd4dfcd751c44d5c676372454c"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
