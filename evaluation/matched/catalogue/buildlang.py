@@ -1,9 +1,10 @@
-"""BuildLang: the shared trees as concise BuildLang functions over i64 and &str, built natively at -O 3.
+"""BuildLang: the shared trees as concise BuildLang colon functions over i64 and &str, built natively at -O 3.
 
 BuildLang's default integer type is checked signed 64-bit `i64` with C-compatible truncating
-division (`/`) and remainder (`%`), short-circuit `&&` and `||`, `:=` mutable local binding,
-postfix `++`/`--`, and stack-allocated `[0; 257]` zeroed `i64` arrays. Concise parameter syntax
-(`fn q0(n)` for `i64`, `fn q1(&s)` for `&str`) defaults the return type to `i64`, `#s` reads the
+division (`/`) and remainder (`%`), short-circuit `&&` and `||`, postfix `++`/`--`, and
+stack-allocated `[257]table` zeroed `i64` arrays. Top-level colon-equation functions (`q0 n:...`
+for `i64`, `q12 s:...` inferred as `&str` when indexed or measured with `$s`) default the return
+type to `i64` and bind a mutable local on its first `=` assignment in lexical scope. `$s` reads the
 O(1) byte length as `i64`, and `s[i]` widens one unsigned byte of `&str` to `i64` with bounds
 checking. Each function sits on one canonical line that `buildc fmt` preserves unchanged, keeping
 every shared variable name from the tree. Built with `buildc Suite.bld -O 3 -o suite`, the
@@ -21,12 +22,12 @@ from . import step
 NAME = "BuildLang"
 KEY = "buildlang"
 NOTE = "Self-hosted effect-typed systems compiler built at -O 3 into a freestanding zero-libc ELF; checked 64-bit integers and bounds."
-VERSION = "2.11.0"
+VERSION = "2.11.2"
 SOURCE = "https://github.com/HarperZ9/buildlang"
-REVISION = "225612c657df913cb8c3a5bc43d4599262cab9fe"
+REVISION = "a6cff4d85a0522ce7acb2b4b89611bbff77aaef2"
 LICENSE = "AGPL-3.0-only"
 TOOL = "bin/buildc"
-DIGEST = "e08d7d7573522a550851870e2ea2d30091cc48a1e5ada50652c14d315c5c9f55"
+DIGEST = "c50f446f9ed9e398b619127b87bbd0b3ce4dc7212764d90c168e9986b46753a7"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
@@ -86,7 +87,6 @@ class Kernel:
     def __init__(self, task):
         self.nodes = body(task)
         self.numeric = task in NUMERIC
-        self.scopes = [{"n" if self.numeric else "s"}]
 
     def operand(self, node, parent, tight):
         text = self.expr(node)
@@ -99,7 +99,7 @@ class Kernel:
         if isinstance(node, ast.Name):
             return node.id
         if isinstance(node, ast.Call) and ast.unparse(node) == "len(s)":
-            return "#s"
+            return "$s"
         if isinstance(node, ast.Subscript):
             return f"{node.value.id}[{self.expr(node.slice)}]"
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
@@ -127,7 +127,6 @@ class Kernel:
         return isinstance(node, ast.While) and len(node.body) == 1 and self.open_if(node.body[0])
 
     def block(self, statements, top=False):
-        self.scopes.append(set())
         rows = []
         for idx, st in enumerate(statements):
             last = top and idx == len(statements) - 1
@@ -136,26 +135,28 @@ class Kernel:
                 if idx + 1 < len(statements) and starts_negative(statements[idx + 1]) and not row.endswith("}"):
                     row += ";"
                 rows.append(row)
-        self.scopes.pop()
         return rows
 
     def inner(self, statements):
         rows = self.block(statements, False)
-        return rows[0] if len(rows) == 1 else "{" + " ".join(rows) + "}"
+        return " " + rows[0] if len(rows) == 1 else "{" + " ".join(rows) + "}"
 
     def statement(self, st, last):
         if isinstance(st, ast.Return):
             val = self.expr(st.value)
             return val if last else f"return {val}"
         if isinstance(st, ast.While):
-            return f"while {self.expr(st.test)} {self.inner(st.body)}"
+            return f"while {self.expr(st.test)}{self.inner(st.body)}"
         if isinstance(st, ast.If):
             then = self.inner(st.body)
             if not st.orelse:
-                return f"if {self.expr(st.test)} {then}"
+                return f"if {self.expr(st.test)}{then}"
             if not then.startswith("{") and len(st.body) == 1 and self.open_if(st.body[0]):
-                then = "{" + then + "}"
-            return f"if {self.expr(st.test)} {then} else {self.inner(st.orelse)}"
+                then = "{" + then.strip() + "}"
+            els = self.inner(st.orelse)
+            if then.endswith("}"):
+                return f"if {self.expr(st.test)}{then}else{els}"
+            return f"if {self.expr(st.test)}{then} else{els}"
         if isinstance(st, ast.AugAssign):
             val = self.expr(st.value)
             op = OPS[type(st.op)]
@@ -165,21 +166,16 @@ class Kernel:
         if isinstance(st, ast.Assign) and len(st.targets) == 1:
             target = st.targets[0]
             if isinstance(target, ast.Name) and target.id == "table":
-                self.scopes[-1].add("table")
-                return "table:=[0;257]"
+                return "[257]table"
             val = self.expr(st.value)
             if isinstance(target, ast.Subscript):
                 return f"table[{self.expr(target.slice)}]={val}"
-            known = any(target.id in sc for sc in self.scopes)
-            if not known:
-                self.scopes[-1].add(target.id)
-                return f"{target.id}:={val}"
             return f"{target.id}={val}"
         raise ValueError(ast.dump(st))
 
     def render(self, index):
-        param = "n" if self.numeric else "&s"
-        return f"fn q{index}({param}){{" + " ".join(self.block(self.nodes, True)) + "}"
+        param = "n" if self.numeric else "s"
+        return f"q{index} {param}:" + " ".join(self.block(self.nodes, True))
 
 
 @cache
@@ -187,29 +183,33 @@ def kernels():
     return {task: Kernel(task).render(i) for i, task in enumerate(TASKS)}
 
 
-def dispatch(low, high):
-    if high - low <= 3:
-        rows = []
-        for i in range(low, high):
-            arg = "a.parse_int()" if list(TASKS)[i] in NUMERIC else "&a"
-            rows.append(f"if k=={i} ans=q{i}({arg})")
-        return " ".join(rows)
-    mid = (low + high) // 2
-    return f"if k<{mid} {{{dispatch(low, mid)}}} else {{{dispatch(mid, high)}}}"
-
-
 @cache
 def files():
     body_text = "\n".join(kernels().values())
+    arms = [
+        f"            {i} => q{i}({'a.parse_int()' if task in NUMERIC else '&a'}),"
+        for i, task in enumerate(TASKS)
+    ]
     drv = (
-        "fn main() ~ Console + Environment {"
-        "c:=args_count() if c<2 return; "
-        "k:=args_get(1).parse_int() idx:=2 "
-        "while idx<c {let a:String=args_get(idx); ans:=0 "
-        + dispatch(0, len(TASKS))
-        + ' println!("{}", ans); idx++}}'
+        "\n\nfn main() ~ Console + Environment {\n"
+        "    c := args_count();\n"
+        "    if c < 2 {\n"
+        "        return;\n"
+        "    }\n"
+        "    k := args_get(1).parse_int();\n"
+        "    idx := 2;\n"
+        "    while idx < c {\n"
+        "        let a: String = args_get(idx);\n"
+        "        ans := match k {\n"
+        + "\n".join(arms)
+        + "\n            _ => 0,\n"
+        "        };\n"
+        '        println!("{}", ans);\n'
+        "        idx += 1;\n"
+        "    }\n"
+        "}\n"
     )
-    return {"Suite.bld": body_text + "\n" + drv + "\n"}
+    return {"Suite.bld": body_text + drv}
 
 
 def build(folder, tools):
