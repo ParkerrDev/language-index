@@ -22,7 +22,6 @@ from .run import EDITION, BLOCKS, ENV, FIELDS, TASKS, TIMER, collect, launcher, 
 from .toolchains import LANGS, build, channel, files
 
 NATIVE = Path("native")
-BLOOD = "Blood (bawk)"
 
 
 def executable(name, digest):
@@ -54,7 +53,7 @@ def bundled_names(flags, glibc):
     names = ["C", "Metal", "Go", "ZeroLang", "Alien", "Omega"]
     if glibc >= (2, 34):
         names.append("Fire")
-    for name, feature in (("Gig", "avx"), (BLOOD, "avx2")):
+    for name, feature in (("Gig", "avx"),):
         if feature in flags:
             names.append(name)
     return names
@@ -249,7 +248,6 @@ def main():
         names = bundled_names(flags, glibc_version())
         for name, feature in (
             ("Gig", "AVX"),
-            (BLOOD, "AVX2"),
             ("Fire", "glibc 2.34"),
         ):
             if name not in names:

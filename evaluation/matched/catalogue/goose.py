@@ -22,12 +22,12 @@ from . import step
 NAME = "Goose"
 KEY = "goose"
 NOTE = "Compiled to C by goose build at -O2, the release route. Signed overflow wraps and a bad index aborts."
-VERSION = "be0d98b2"
+VERSION = "6a4acbf2"
 SOURCE = "https://github.com/aardappel/goose"
-REVISION = "be0d98b28070d8b6538fd9ea295ee9ea14f0747d"
+REVISION = "6a4acbf24437950c4b6351f7839840149f2415c6"
 LICENSE = "Apache-2.0"
 TOOL = "bin/goose"
-DIGEST = "d4c15eab9b6dfb30c147c7a05203b100a312b61bcd7e8c73958527f2f6cdd023"
+DIGEST = "1698168ffa6c75bd1553b6ee9f94a67ce731e1803161981b9d4792d411ad61d6"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

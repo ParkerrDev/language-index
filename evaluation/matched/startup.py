@@ -18,7 +18,7 @@ from statistics import mean, median
 from evaluation.observe import Capture
 
 from .build import sha
-from .run import ENV, LANGS, field_for, resident
+from .run import EDITION, ENV, LANGS, field_for, resident
 from .ports import CATALOGUE
 from .toolchains import channel, plan
 from . import catalogue
@@ -219,10 +219,10 @@ def main():
     archive = root / "trial.json.gz"
     data = json.loads(gzip.decompress(archive.read_bytes()))
     if (
-        data["protocol"].get("edition") not in (2, 3, 4, 5, 6, 7, 8, 9, 10)
+        data["protocol"].get("edition") not in range(2, EDITION + 1)
         or sha((root / "meter").read_bytes()) != data["meter"]
     ):
-        raise ValueError("expected the original edition 2 to 10 meter and drivers")
+        raise ValueError("expected the original edition 2 or later meter and drivers")
     os.environ.update(ENV)
     tools = existing(root, data["entries"])
     print("Verified", len(tools), "builds for startup", flush=True)

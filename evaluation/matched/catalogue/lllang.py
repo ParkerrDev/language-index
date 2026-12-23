@@ -25,8 +25,8 @@ v1.2.2 `stdlib/src/Maybe.lll` sits in the tools folder and is passed through
 LL_STDLIB_PATH. There is no formatter; the layout follows the user guide's
 examples (two-space indent, `else x` on one line, `else if` chains). lllc
 writes Prelude.fs, Maybe.fs and Suite.fs, which build with the F# entry's
-net10.0 project and `dotnet build` flags on the system SDK and launch on the
-same private .NET 10 runtime as that entry.
+net11.0 project and `dotnet build` flags on the system SDK and launch on the
+same .NET 11 runtime as that entry.
 """
 
 import ast
@@ -58,9 +58,9 @@ RUN_ENV = {}
 # Std.Maybe from the v1.2.2 tag, the one stdlib module the suite imports.
 STDLIB = "stdlib/src/Maybe.lll"
 STDLIB_DIGEST = "34a1699e1d858f47a3adddb610025041f4f3c3967f83945567d04fb7f5353f59"
-# The study's .NET entries launch on the `dotnet` first on PATH, a .NET 10
+# The study's .NET entries launch on the `dotnet` first on PATH, a .NET 11
 # runtime. MATCHED_DOTNET_SDK may name another `dotnet` with an SDK that
-# builds the net10.0 project when that runtime ships none.
+# builds the net11.0 project when that runtime ships none.
 SDK = os.environ.get("MATCHED_DOTNET_SDK", "dotnet")
 
 INDENT = "  "

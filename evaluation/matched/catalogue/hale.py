@@ -21,12 +21,12 @@ from . import step
 NAME = "Hale"
 KEY = "hale"
 NOTE = "Native build at LLVM O3 for the host CPU. Strings are read through a bounds-checked byte view copied once per call."
-VERSION = "0.50.0"
+VERSION = "0.56.0"
 SOURCE = "https://github.com/hale-lang/hale"
-REVISION = "abe469997864264cc11a49d86e8004e6fc4f2bcb"
+REVISION = "e1a9392a4099d6652fb88e9c95b64979f9850f81"
 LICENSE = "Apache-2.0"
 TOOL = "hale"
-DIGEST = "940838c477c5d8acc985841ed3a1e407146c696ce97b6a70a1bc157d5abd2561"
+DIGEST = "4ad5093a325f290bf4d7852778322b9665d4c34dbc2b26681b3bfadb65ba0506"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

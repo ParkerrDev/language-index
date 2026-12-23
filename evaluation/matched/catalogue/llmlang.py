@@ -18,23 +18,26 @@ its idiom (its own tests write `& $ first_ok $ last_ok`) and evaluate both
 sides, so an operand that indexes, divides or calls becomes `? a b 0` or
 `? a 1 b` instead. There is no `!=`, `<=` or `>=`: a test on one is the
 opposite comparison with the branches swapped, and a value is that comparison
-under `? c 0 1`. There is no remainder operator (`%` is money):
-`rem` is `a - a / b * b`, the idiom the triage notes give; `/` truncates and
-i64 wraps, so both match C. The input string is `bytes`, whose `len` is O(1)
+under `? c 0 1`. `/` and `%` truncate, as in C; `%` is the remainder
+operator 2.0 added (1.x had none, and the port used a `rem` helper,
+`a - a / b * b`). The input string is `bytes`, whose `len` is O(1)
 and stays inline; `at` reads byte i.
 
 llmlang cannot read process arguments: no argc/argv reaches `main`. It reads
-stdin a line at a time with `( 0` (null at end of input), so INPUT is stdin.
-k and the numeric inputs are parsed by `I num int`, and a string input
-becomes `bytes` with `from_str`. Each answer is written with `) 1` as soon as
-it is known.
+stdin a line at a time with `( @0 stdin` (null at end of input), so INPUT is
+stdin. k and the numeric inputs are parsed by `I num int`, and a string input
+becomes `bytes` with `from_str`. Each answer is written with `) @0 stdout` as
+soon as it is known. Since 1.0 every shape field, parameter and function
+result declares its type (E022), and `(`/`)` take the `I io` handles rather
+than raw descriptors (E024), so the emitter writes `Tab v:int`, `name:int` on
+every function and the two `I io` imports.
 
 llm-clang is the documented driver: it compiles the program at LLVM O3 (the
-only level) for the native CPU and links the C runtime and the Rust component
-archive from the tools folder, which holds the compiler, llm-clang and the
-runtime, lib and target folders of the same clone, prebuilt there once.
-Its default hoisting of a costly left operand onto a worker thread (the
-documented `--parallel 50` threshold) stays on; it forks in smoothing.
+only level) for llmlang's default CPU, x86-64-v3 since 1.0 (no `--cpu`), and
+links the C runtime and the Rust component archive of the official release
+tarball, which the tools folder holds as unpacked. 1.0 removed the heuristic
+auto-parallelism (`--parallel`) and the OpenCL prototype, so the program runs
+on one thread unless it asks for concurrency, which these kernels do not.
 There is no formatter; the layout follows the repository's tests: four-space
 bodies, `L` and `.` chains at one level, `?` branches four deeper, and the
 dispatch as a flat `?` ladder.
@@ -51,13 +54,13 @@ from . import step
 
 NAME = "LLMLang"
 KEY = "llmlang"
-NOTE = "Native build at O3 through LLVM. Reads its inputs on stdin, and its default runtime may move a costly operand onto a worker thread."
-VERSION = "0.5.0"
+NOTE = "Native build at O3 through LLVM for the default x86-64-v3 CPU. Reads its inputs on stdin."
+VERSION = "2.0.0"
 SOURCE = "https://github.com/paulprogrammer/llmlang"
-REVISION = "75222b0b2d5286dff5d3a60c2b921a0d7237624e"
+REVISION = "474ecaba20de85639da241d7b2b5b79e8a708dbb"
 LICENSE = "GPL-3.0 WITH AdditionRef-llmlang-runtime-exception"
 TOOL = "llmlang"
-DIGEST = "74fde75f91fe527eeb186b700aa0f4fe6cd19eff274c7a27ad6caeb4a3611cba"
+DIGEST = "ead3dc96ed7d594d31fc95a852bf4f4158500280075ec8a7b68bab87ea132678"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
@@ -69,6 +72,7 @@ OPS = {
     ast.Sub: "-",
     ast.Mult: "*",
     ast.FloorDiv: "/",
+    ast.Mod: "%",
     ast.Eq: "=",
     ast.Lt: "lt",
     ast.Gt: "gt",
@@ -76,15 +80,14 @@ OPS = {
 NEGATED = {ast.NotEq: "=", ast.LtE: "gt", ast.GtE: "lt"}
 TYPES = {"s": "bytes", "table": "Tab"}
 
-PRELUDE = """I num int
+PRELUDE = """I io stdin
+I io stdout
+I num int
 I bytes from_str
 I bytes len
 I bytes at
 
-# Tab v
-
-: rem a:int b:int
-    - $ a * / $ a $ b $ b"""
+# Tab v:int"""
 
 
 def indent(lines):
@@ -159,8 +162,6 @@ class Kernel:
         else:
             op, left, right = node.op, node.left, node.right
         pair = self.expr(left) + " " + self.expr(right)
-        if isinstance(op, ast.Mod):
-            return "@2 rem " + pair
         if type(op) in NEGATED:
             return f"? {NEGATED[type(op)]} {pair} 0 1"
         return f"{OPS[type(op)]} {pair}"
@@ -250,7 +251,7 @@ class Kernel:
         done = self.block(rest, set(args), end)
         code = self.choose("", node.test, step, done)
         signature = " ".join(f"v{a}:{TYPES.get(a, 'int')}" for a in args)
-        self.helpers.append("\n".join([f": {key} {signature}", *indent(code)]))
+        self.helpers.append("\n".join([f": {key}:int {signature}", *indent(code)]))
         return [call]
 
     def render(self):
@@ -259,7 +260,7 @@ class Kernel:
 
         missing.live = set()
         lines = self.block(self.nodes, {self.arg}, missing)
-        head = f": {self.name} v{self.arg}:{TYPES.get(self.arg, 'int')}"
+        head = f": {self.name}:int v{self.arg}:{TYPES.get(self.arg, 'int')}"
         return "\n\n".join([*self.helpers, "\n".join([head, *indent(lines)])])
 
 
@@ -275,21 +276,21 @@ def driver():
         arms += [f"? = $ k {i}", f"{INDENT}@1 q{i} @1 {parse} $ a"]
     return "\n".join(
         [
-            ": run k:int a:str",
+            ": run:int k:int a:str",
             *indent(arms),
             INDENT + "0",
             "",
-            ": each k:int",
+            ": each:int k:int",
             *indent(
                 [
-                    "L a ( 0",
+                    "L a ( @0 stdin",
                     "? $ a",
-                    *indent([". ) 1 sc str @2 run $ k $ a \"\\n\"", "@1 each $ k", "0"]),
+                    *indent([". ) @0 stdout sc str @2 run $ k $ a \"\\n\"", "@1 each $ k", "0"]),
                 ]
             ),
             "",
-            ": main",
-            INDENT + "@1 each @1 int ( 0",
+            ": main:int",
+            INDENT + "@1 each @1 int ( @0 stdin",
         ]
     )
 

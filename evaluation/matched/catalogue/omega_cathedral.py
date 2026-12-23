@@ -40,12 +40,12 @@ NAME = "OmegaCathedral"
 DISPLAY = "Omega (CathedralOS)"
 KEY = "omc"
 NOTE = "The CathedralOS language named Omega, unrelated to the AienOS Omega entry. A static ELF with no libc, built by omega build."
-VERSION = "0.1.0-alpha.6"
+VERSION = "0.1.0-alpha.8"
 SOURCE = "https://github.com/CathedralOS/Omega"
-REVISION = "1f637f429c3828bdaf7a2cb21bbcc8a3630395e7"
+REVISION = "1352ed2b5bbbfa5981b5bd06d919f5962dd93f69"
 LICENSE = "MIT OR Apache-2.0"
-TOOL = "omega-0.1.0-alpha.6-x86_64-unknown-linux-gnu/bin/omega"
-DIGEST = "045581b3bb25e8c7664cb45569d70153428a64cb47bc145f4e5000db12a9dfcb"
+TOOL = "omega-0.1.0-alpha.8-x86_64-unknown-linux-gnu/bin/omega"
+DIGEST = "0dcae9122a4cb850a278b8c6de3a3a1a9983a2e1b0109318c8bc128c3de0680a"
 ARTIFACT = "build/omega-program"
 LAUNCH = ["./build/omega-program"]
 RUN_ENV = {}
@@ -82,6 +82,12 @@ def ends(stmts):
 
 def simple(st):
     return not any(isinstance(n, (ast.While, ast.Return)) for n in ast.walk(st))
+
+
+def opening(clauses, signature):
+    """The signature line, then its clauses: `omega source format` ends the last line with ` {`."""
+    lines = [signature, *indent(clauses)]
+    return [*lines[:-1], lines[-1] + " {"]
 
 
 def indent(lines, depth=1):
@@ -255,13 +261,13 @@ class Kernel:
         start = ["mutable st: " + self.record + ";"] + (["st.vn = vn;"] if self.numeric else [])
         first = [re.sub(r"\b([wj][0-9]+)\(st\b", r"\1(@mutable st", line) for line in root]
         lines = [f"data {self.record} {{", *fields, "}", ""]
-        lines += [f"machine {self.name}(", f"    {param}", ") -> i64"]
-        lines += indent(flags[self.name]) + ["{"] + indent(start + first)
+        lines += [f"machine {self.name}(", f"    {param}"]
+        lines += opening(flags[self.name], ") -> i64") + indent(start + first)
         state = f"st: @mutable {self.record}" + ("" if self.numeric else ",")
         for m, b in self.machines:
-            lines += indent([f"machine {m}(", f"    {state}"])
+            lines += ["", *indent([f"machine {m}(", f"    {state}"])]
             lines += indent(["    vs: @[u8]"] if not self.numeric else [])
-            lines += indent([") -> i64", *indent(flags[m]), "{", *indent(b), "}"])
+            lines += indent([*opening(flags[m], ") -> i64"), *indent(b), "}"])
         return "\n".join(lines + ["}"])
 
 
@@ -272,15 +278,14 @@ def kernels():
 
 HELPERS = """use {omega}/language/core/authority/process_authority.omg;
 use {omega}/language/core/numeric/numeric_conversion.omg;
-use {system}/arguments.omg;
-use {system}/console.omg;
+use {system}/arguments/arguments.omg;
+use {system}/console/console.omg;
 
 machine byte(
     bytes: @[u8],
     index: i64
 ) -> i64
-    crashes? Trap
-{
+    crashes? Trap {
     transition index >= 0 && index < bytes.length {
         true -> bytes[index] as i64,
         false -> {
@@ -292,8 +297,7 @@ machine byte(
 machine length(
     bytes: @[u8]
 ) -> i64
-    crashes? Trap
-{
+    crashes? Trap {
     |numeric_conversion|::narrow_u64_to_i64_trapping(bytes.length)
 }
 
@@ -301,8 +305,7 @@ machine slot(
     index: i64
 ) -> i64
     ensures result >= 0 && result < 257
-    crashes? Trap
-{
+    crashes? Trap {
     transition index >= 0 && index < 257 {
         true -> index,
         false -> {
@@ -320,8 +323,7 @@ machine parse(
 ) -> i64
     requires index <= bytes.length
     terminates by bytes.length - index
-    crashes? Trap
-{
+    crashes? Trap {
     transition index < bytes.length {
         true -> parse(bytes, index + 1, value *! 10 +! ((bytes[index] as i64) -! 48)),
         false -> value
@@ -333,8 +335,7 @@ machine run(
     a: @[u8]
 ) -> i64
     terminates?
-    crashes? Trap
-{
+    crashes? Trap {
     transition k {
 CASES
         _ -> 0
@@ -345,11 +346,10 @@ machine digits(
     out: @mutable [u8],
     pos: u64,
     x: u64,
-    negative: bool
+    negative: bool8
 ) -> u64
     requires pos <= out.length
-    terminates by pos
-{
+    terminates by pos {
     transition pos > 0 {
         true -> {
             out[pos - 1] = ((x % 10) +% 48) as u8;
@@ -365,10 +365,9 @@ machine digits(
 machine sign(
     out: @mutable [u8],
     pos: u64,
-    negative: bool
+    negative: bool8
 ) -> u64
-    requires pos <= out.length
-{
+    requires pos <= out.length {
     transition negative && pos > 0 {
         true -> {
             out[pos - 1] = 45;
@@ -381,8 +380,7 @@ machine sign(
 machine print(
     value: i64
 )
-    reaches |process_authority|::StandardOutput
-{
+    reaches |process_authority|::StandardOutput {
     mutable out: [u8; 24];
     let bits: u64 = |numeric_conversion|::narrow_i64_to_u64_wrapping(value);
     let magnitude: u64 = match value < 0 {
@@ -402,8 +400,7 @@ machine each(
 )
     terminates?
     crashes? Trap
-    reaches |process_authority|::StandardOutput + |process_authority|::ProcessArguments
-{
+    reaches |process_authority|::StandardOutput + |process_authority|::ProcessArguments {
     mutable buf: [u8; 4096];
     let next: |arguments|::ArgumentRead = |arguments|::ProcessArgumentReader::read_argument(index, @mutable buf[..]);
     transition next {
@@ -422,8 +419,7 @@ machine each(
 public machine start()
     terminates?
     crashes? Trap
-    reaches |process_authority|::StandardOutput + |process_authority|::ProcessArguments
-{
+    reaches |process_authority|::StandardOutput + |process_authority|::ProcessArguments {
     mutable buf: [u8; 4096];
     let first: |arguments|::ArgumentRead = |arguments|::ProcessArgumentReader::read_argument(1, @mutable buf[..]);
     transition first {

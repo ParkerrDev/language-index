@@ -6,10 +6,10 @@ import os
 from pathlib import Path
 import subprocess
 
-ALIEN = "90471fcc6b95c74dc9554c997d45f861368291c5"
-GIG = "bbb382f10a7083cca665469a4387e30e14e0767f"
-STAGE0 = "30ad53fd80f83e3f69599c89874145fa9f9874be413bd4f08bea48c7cfdb7a76"
-COMPILER = "75d7a3936c8bbd254bdac662b05f92e6b0668afdeea5907b2139327b41ac8a64"
+ALIEN = "834abc8b3ba8996ec3da8119b355df96134fc99e"
+GIG = "2458ad01587616f734c2bf1a76d155566ec8c3ce"
+STAGE0 = "2cfb03f60e0ef51ffdf61b8bbbdb4605fb1b106a9b067b589ab0c4da15ca0e92"
+COMPILER = "368f5373f1538fa73c6c3f85c6b3e78ad7da96617d6a9306d4976997ecd90afa"
 COMPILE = (
     '(write-file "alien.hex" (xa-chunks-to-hex-safe (cdr '
     '(xa-compile-air-m4b-elf-o2 (xa-obj-read-forms-loop (list "Suite.aln") nil)))))'

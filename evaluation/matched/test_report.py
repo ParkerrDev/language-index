@@ -17,7 +17,7 @@ from .analysis import cutoff, direction, first_design, fold, holm, paired, sensi
 from .build import sha
 from .cases import cases
 from .ports import LANGS
-from .run import field_for, schedule
+from .run import EDITION, field_for, schedule
 from .catalog import SURVEY, SITE
 from .report import RUNS, validate, latest, TASKS, positions
 
@@ -37,7 +37,7 @@ class Statistics(unittest.TestCase):
         )
 
     def test_expanded_field(self):
-        self.assertEqual(len(LANGS), 92)
+        self.assertEqual(len(LANGS), 93)
         self.assertEqual(cutoff(24, 91), 3)
         self.assertEqual(first_design(91), dict(families=46, needed=35, power=0.804799))
         self.assertTrue(all(sensitivity(n, 91)["power"][0] < 0.8 for n in range(1, 46)))
@@ -180,8 +180,10 @@ class Design(unittest.TestCase):
         self.assertEqual(files("Koru"), {"Suite.k": koru.source(), "Suite.kz": koru.FACET})
         self.assertTrue(source("Koru").endswith(koru.FACET))
         notes = (Path(__file__).parent / "edition5.md").read_text()
-        for pin in (omega.ARCHIVE, "dbc6fed8cab1574f59b485df4f5093f24cddff06", koru.COMMIT, koru.TARGET, koru.ZIG, koru.VERSION):
+        for pin in (omega.ARCHIVE, "dbc6fed8cab1574f59b485df4f5093f24cddff06", koru.TARGET, koru.ZIG, koru.VERSION):
             self.assertIn(pin, notes)
+        # Edition 11 moved Koru to a newer commit and names it in its own notes.
+        self.assertIn(koru.COMMIT, (Path(__file__).parent / "edition11.md").read_text())
         ninth = (Path(__file__).parent / "edition9.md").read_text()
         for pin in (omega.NEXT_COMMIT, omega.NEXT_COMPILER):
             self.assertIn(pin, ninth)
@@ -208,7 +210,36 @@ class Design(unittest.TestCase):
         self.assertNotEqual(plan("Omega", 9)["sources"], plan("Omega", 8)["sources"])
         self.assertEqual(plan("Omega", 9)["sources"], plan("Omega")["sources"])
         self.assertTrue(omega.NEXT_COMMIT.startswith(omega.NEXT_VERSION))
-        self.assertRegex(omega.NEXT_COMPILER, r"^[a-f0-9]{64}$")
+
+    def test_omega_edition11_short_port(self):
+        """Edition 11 runs OM-2 on v1.3.0; the short {} port waits for a public compiler."""
+        from . import omega
+        from .toolchains import files, plan
+
+        ed8 = omega.source(edition=8)
+        ed10 = omega.source(edition=10)
+        ed11 = omega.source(edition=11)
+        short = omega.source(edition=omega.OMEGA_SHORT)
+        self.assertEqual(ed11, ed10)
+        self.assertEqual(ed10, omega.source())
+        self.assertEqual(files("Omega", 8), {"Suite.om": ed8})
+        self.assertEqual(files("Omega", 11), {"Suite.om": ed11})
+        self.assertGreater(omega.OMEGA_SHORT, 11)
+        self.assertTrue(short.startswith("target x86linux\nomi\nom2\n"))
+        self.assertIn("\nshort {\n", short)
+        chunks = omega.kernels(edition=omega.OMEGA_SHORT)
+        self.assertEqual(list(chunks), list(TASKS))
+        for task in TASKS:
+            with self.subTest(task=task):
+                self.assertEqual(short.count(chunks[task]), 1)
+        self.assertEqual(plan("Omega", 11)["sources"], plan("Omega", 10)["sources"])
+        for commit, version, compiler in (
+            (omega.SHORT_COMMIT, omega.SHORT_VERSION, omega.SHORT_COMPILER),
+            (omega.LATEST_COMMIT, omega.LATEST_VERSION, omega.LATEST_COMPILER),
+        ):
+            self.assertTrue(commit.startswith(version))
+            self.assertRegex(compiler, r"^[a-f0-9]{64}$")
+        self.assertIn(omega.LATEST_COMMIT, (Path(__file__).parent / "edition11.md").read_text())
 
     def test_metal_short_port(self):
         """Edition 8 measures short procedures. Earlier editions keep the port they measured."""
@@ -324,7 +355,7 @@ class Design(unittest.TestCase):
         frame = {task: Counter(cases(task) * 4) for task in TASKS}
         cells = {}
         for session, task, block, order, args, wanted in schedule():
-            self.assertCountEqual(order, LANGS.keys())
+            self.assertCountEqual(order, field_for(EDITION).keys())
             self.assertEqual(args[0], str(list(TASKS).index(task)))
             answers = map(int, wanted.splitlines())
             self.assertEqual(Counter(zip(args[1:], answers, strict=True)), frame[task])
@@ -435,13 +466,14 @@ class Publication(unittest.TestCase):
         older = [name for name, item in self.history.items() if item["edition"] == 1]
         self.assertTrue(older)
         self.assertEqual(self.history[older[0]]["implementations"], 19)
-        self.assertEqual(self.data["protocol"]["edition"], 10)
+        self.assertEqual(self.data["protocol"]["edition"], 11)
         self.assertEqual({(v["edition"], v["implementations"]) for v in self.history.values()},
-                         {(1, 19), (2, 42), (3, 44), (4, 45), (5, 47), (6, 83), (7, 84), (8, 84), (9, 91), (10, 92)})
+                         {(1, 19), (2, 42), (3, 44), (4, 45), (5, 47), (6, 83), (7, 84), (8, 84), (9, 91), (10, 92), (11, 93)})
         entries = self.data["entries"]
-        self.assertEqual(entries["Blood (bawk)"]["sources"], entries["AWK"]["sources"])
+        self.assertNotIn("Blood (bawk)", entries)
+        self.assertEqual(entries["Blood"]["version"], "Blood 0.0.19")
         self.assertIn("release-fast", entries["ZeroLang"]["build"])
-        for lang, version in [("ZeroLang", "zero 0.10"), ("Blood (bawk)", "Blood"),
+        for lang, version in [("ZeroLang", "zero 0.10"), ("Blood", "Blood 0.0.18"),
                               ("Alien", "interpreted"), ("Gig", "0.2"),
                               ("Fire", "Fire 0.0.3.2"), ("Omega", "Omega dbc6fed8c"),
                               ("Koru", "Koru 0.1.7"), ("Hale", "Hale 0.49.0"),
@@ -455,7 +487,7 @@ class Publication(unittest.TestCase):
         name = next(iter(self.history))
         raw = (RUNS / name).read_bytes()
         self.assertEqual(sha(raw), self.history[name]["sha256"])
-        self.assertEqual(len(json.loads(gzip.decompress(raw))["rows"]), 92 * 96 * 2 * 5)
+        self.assertEqual(len(json.loads(gzip.decompress(raw))["rows"]), 93 * 96 * 2 * 5)
         rows = self.data["rows"]
         original = fold(rows)
         altered = [[*r[:4], 10**15, *r[5:]] if r[2] < 0 else r for r in rows]
@@ -466,7 +498,7 @@ class Publication(unittest.TestCase):
         self.assertIsNone(fold(altered)["overall"][altered[index][3]][2])
         self.assertEqual(len(original["families"]), 24)
         self.assertEqual(set(original["tasks"]), set(TASKS))
-        self.assertEqual(len(original["tests"]), 91)
+        self.assertEqual(len(original["tests"]), 92)
 
     def test_artifacts(self):
         with zipfile.ZipFile(SITE / "matched-sources.zip") as files:
@@ -477,7 +509,7 @@ class Publication(unittest.TestCase):
             (SITE / "matched-data.js").read_text().split(" = ", 1)[1].rstrip(";\n")
         )
         self.assertTrue(set(SURVEY) <= report["groups"].keys())
-        self.assertEqual(report["measured"] * report["batch"], 92 * 96 * 2 * 4 * 160)
+        self.assertEqual(report["measured"] * report["batch"], 93 * 96 * 2 * 4 * 160)
         self.assertEqual(report["history"], self.history)
         for i, encoding in enumerate(report["encodings"]):
             with self.subTest(encoding=encoding):
@@ -519,7 +551,7 @@ class Publication(unittest.TestCase):
                 self.assertEqual(float(row["holm_p"]), result["adjusted"])
         for filename in ("leaderboard.html", "index.html"):
             page = (SITE / filename).read_text()
-            self.assertIn("96 programs. 92 implementations.", page.replace("<span>", "").replace("</span>", ""))
+            self.assertIn("96 programs. 93 implementations.", page.replace("<span>", "").replace("</span>", ""))
             self.assertIn(
                 "matched-data.js?v="
                 + sha((SITE / "matched-data.js").read_bytes())[:12],
@@ -568,7 +600,7 @@ class Publication(unittest.TestCase):
             native = json.loads(kit.read("native/manifest.json"))
             self.assertEqual(
                 set(native["entries"]),
-                {"Metal", "C", "ZeroLang", "Go", "Blood (bawk)", "Alien", "Gig", "Fire", "Omega"},
+                {"Metal", "C", "ZeroLang", "Go", "Alien", "Gig", "Fire", "Omega"},
             )
             self.assertEqual(native["revision"], self.data["revision"])
             self.assertEqual(native["entries"]["Metal"], self.data["entries"]["Metal"])
@@ -609,7 +641,7 @@ class Publication(unittest.TestCase):
                 self.assertEqual(bundled_names([], libc), names)
                 self.assertEqual(bundled_names(["avx"], libc), names + ["Gig"])
                 self.assertEqual(bundled_names(["avx", "avx2"], libc),
-                                 names + ["Gig", "Blood (bawk)"])
+                                 names + ["Gig"])
 
     def test_local_scores_equal_public_scores_for_same_rows(self):
         from contextlib import redirect_stdout
@@ -617,7 +649,7 @@ class Publication(unittest.TestCase):
 
         from .local import summarize
 
-        names = ("C", "Go", "Metal", "ZeroLang", "Blood (bawk)", "Alien", "Gig", "Fire", "Omega")
+        names = ("C", "Go", "Metal", "ZeroLang", "Alien", "Gig", "Fire", "Omega")
         tools = {n: (self.data["entries"][n], []) for n in names}
         rows = [r for r in self.data["rows"] if r[3] in tools]
         with tempfile.TemporaryDirectory() as folder, redirect_stdout(StringIO()):

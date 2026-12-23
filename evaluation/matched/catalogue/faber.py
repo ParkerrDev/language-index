@@ -1,20 +1,20 @@
-"""Faber: the shared trees as Faber functions over int, built natively with `faber build`.
+"""Faber: the shared trees as Faber functions over `signed` integers, built natively with `faber build`.
 
 Faber has `for ∞ while` loops, if/elif/else, early returns and mutable lists,
 so each tree maps statement for statement. Text indexing counts Unicode
 scalars and walks UTF-8 on every `s[i]` (warning W0039), so each string kernel
 encodes its argument once into the documented byte buffer, `list<b8>`, and
-reads `bytes[i] ↦ int`; a list's `length()` is O(1) and stays inline.
+reads `bytes[i] ↦ signed`; a list's `length()` is O(1) and stays inline.
 Faber has no compound assignment: `x += 1` and `x -= 1` are the postfix unit
 steps `x ↑` and `x ↓` its docs recommend, and other updates are written out
-as `x ← x op y`. A table is an empty `list<int>` given 257 zeros with
+as `x ← x op y`. A table is an empty `list<signed>` given 257 zeros with
 `append`, as Faber has no fill constructor. Integer `/` floors and `%` takes
 the divisor's sign; the fixtures keep operands where these agree with C.
 The emitted text is exactly what `faber format` leaves unchanged.
 
 `faber build --release` compiles a native executable through Cranelift, the
 documented ahead-of-time route; `faber run` is the in-memory JIT and reports
-its engine on stderr. The driver parses numbers with `a ↦ int ⊥ 0`.
+its engine on stderr. The driver parses numbers with `a ↦ signed ⊥ 0`.
 """
 
 import ast
@@ -27,12 +27,12 @@ from . import step
 NAME = "Faber"
 KEY = "faber"
 NOTE = "Native release build through Cranelift. Each string kernel encodes its input once into a byte list."
-VERSION = "1.38.0"
+VERSION = "1.41.0"
 SOURCE = "https://github.com/faberlang/faber"
-REVISION = "61830948ef4bd4a1f4eeba7f46967ba541a553bf"
+REVISION = "d3782bfd21ee710b0ee4932a9daba01652012ce6"
 LICENSE = "MIT OR Apache-2.0"
 TOOL = "bin/faber"
-DIGEST = "dc9362cc0aa89875fae1ebc72e492e2cc274a74a7fe22076140a198454786b2b"
+DIGEST = "dec413e67480218fee4f4bd9fec4cf9c7de2c902b7dedd3e0a3aae9e1c5ccf28"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
@@ -124,7 +124,7 @@ class Kernel:
         if isinstance(node, ast.Subscript):
             index = self.expr(node.slice)
             if node.value.id == "s":
-                return f"bytes[{index}] ↦ int"
+                return f"bytes[{index}] ↦ signed"
             return f"vtable[{index}]"
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
             return "-" + self.operand(node.operand, node, False)
@@ -154,7 +154,7 @@ class Kernel:
             return self.put(depth, f"{name} ← {value}")
         self.declared.add(target.id)
         keyword = "mut" if target.id in self.mutable else "let"
-        self.put(depth, f"{keyword} int {name} ← {value}")
+        self.put(depth, f"{keyword} signed {name} ← {value}")
 
     def update(self, depth, node):
         unit = isinstance(node.value, ast.Constant) and node.value.value == 1
@@ -190,7 +190,7 @@ class Kernel:
             elif isinstance(node, ast.AugAssign):
                 self.update(depth, node)
             elif ast.unparse(node) == "table = [0] * 257":
-                self.put(depth, "mut list<int> vtable ← empty")
+                self.put(depth, "mut list<signed> vtable ← empty")
                 self.put(depth, "for exclusive 257 {")
                 self.put(depth + 1, "vtable.append(0)")
                 self.put(depth, "}")
@@ -200,8 +200,8 @@ class Kernel:
                 raise ValueError(ast.dump(node))
 
     def render(self, index):
-        arg = "int vn" if self.numeric else "string vs"
-        self.put(0, f"fn q{index}({arg}) → int {{")
+        arg = "signed vn" if self.numeric else "string vs"
+        self.put(0, f"fn q{index}({arg}) → signed {{")
         if not self.numeric:
             self.put(1, "let list<b8> bytes ← vs ↦ list<b8>")
         self.block(1, self.nodes)
@@ -217,14 +217,14 @@ def kernels():
 def driver():
     arms = []
     for i, task in enumerate(TASKS):
-        arg = "a ↦ int ⊥ 0" if task in NUMERIC else "a"
+        arg = "a ↦ signed ⊥ 0" if task in NUMERIC else "a"
         arms.append(f"            case {i} {{\n                r ← q{i}({arg})\n            }}")
     cases = "\n".join(arms)
     return f"""main args args {{
-    let int k ← args[0] ↦ int ⊥ 0
+    let signed k ← args[0] ↦ signed ⊥ 0
     for range 1 ‥ args.length() let j {{
         let string a ← args[j]
-        mut int r ← 0
+        mut signed r ← 0
         switch k {{
 {cases}
         }}

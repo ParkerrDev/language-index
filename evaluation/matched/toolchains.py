@@ -78,6 +78,7 @@ def channel(lang, args):
 
 SHORT = 8  # The first edition that measures Metal's short procedures.
 OMEGA_UPDATE = 9  # The first edition that prepares Omega 4c2401362 with binary-search dispatch.
+OMEGA_SHORT = omega.OMEGA_SHORT  # The first edition that prepares Omega short {} blocks.
 
 
 def files(lang, edition=None):

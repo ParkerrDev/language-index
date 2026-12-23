@@ -42,7 +42,10 @@ ADDED = {
 # Entries from the agentlanguages.dev catalogue, one module each (edition 6).
 CATALOGUE = catalogue.load()
 ADDED.update({name: module.KEY for name, module in CATALOGUE.items()})
-LANGS = {**emit.LANGS, **ADDED}
+# Every entry any edition measured. Edition 11 retired bawk for native Blood.
+EVERY = {**emit.LANGS, **ADDED}
+RETIRED = ("Blood (bawk)",)
+LANGS = {k: v for k, v in EVERY.items() if k not in RETIRED}
 LOGIC = {
     "zig": ("and", "or"),
     "nim": ("and", "or"),
@@ -631,7 +634,7 @@ def raw_kernel(lang, task, i):
     if lang == "Blood (bawk)":
         lang = "AWK"
     impl = Kernel if lang in ADDED else emit.Kernel
-    return impl(LANGS[lang], task).generate(i)
+    return impl(EVERY[lang], task).generate(i)
 
 
 @cache
@@ -648,7 +651,7 @@ def generated(lang):
         # The complete source includes the Zig facet that reads process arguments.
         return koru.source() + "\n" + koru.FACET
     return driver(
-        LANGS[lang],
+        EVERY[lang],
         [raw_kernel(lang, t, i) for i, t in enumerate(TASKS)],
         [t in NUMERIC for t in TASKS],
     )

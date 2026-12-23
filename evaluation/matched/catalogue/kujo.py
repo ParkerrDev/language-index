@@ -19,12 +19,12 @@ from ..emit import body
 NAME = "Kujo"
 KEY = "kujo"
 NOTE = "Runs on its default bytecode VM. Int traps on overflow, and string inputs are passed as UTF-8 bytes."
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 SOURCE = "https://github.com/kujolang/kujo"
-REVISION = "5d1eeca402f0dfbd1450452f796417fad0c5aa00"
+REVISION = "82c79a67849d8b8c1ddf6998df3a64dea2c7aadc"
 LICENSE = "MIT"
 TOOL = "kujo"
-DIGEST = "9b5e06325724f0cb1a0c1b7ce6903c42def58712f3ce1926d34aa005ef2cc519"
+DIGEST = "13ffe52404c73c9fd5ca6e679e25c65f18eb431b51715914172a4d0fad2fc255"
 ARTIFACT = "suite.kujo"
 LAUNCH = ["{tools}/kujo", "run", "suite.kujo"]
 RUN_ENV = {}

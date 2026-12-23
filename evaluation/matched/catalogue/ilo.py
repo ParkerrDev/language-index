@@ -31,7 +31,9 @@ fixed arity and cannot take k plus N inputs. The arguments therefore arrive on
 stdin (INPUT = "stdin"), read with `rdinl`. The default route is the bytecode
 VM; `ilo build` (AOT) cannot compile `lst` (unsupported opcode 110). After a
 run ilo prints style hints on stderr (`-+a b c` reads as `(a+b)-c`), so the
-launch passes the documented `--no-hints`.
+launch passes the documented `--no-hints`. The file is `suite.@`, the
+extension ilo 2.0 documents: a `.ilo` file still runs but prints a
+deprecation hint on stderr that `--no-hints` does not silence.
 """
 
 import ast
@@ -46,14 +48,14 @@ NAME = "ilo"
 KEY = "ilo"
 NOTE = "Runs on ilo's default bytecode VM and reads its inputs on stdin, since arguments bind one to one to main's parameters. Numbers are f64, exact here because no value passes 2^53."
 NOTE = "Bytecode VM. Every number is an f64, exact here because no value passes 2^53."
-VERSION = "26.5.0"
+VERSION = "2.0.0"
 SOURCE = "https://github.com/ilo-lang/ilo"
-REVISION = "d3562422114a5824f96ccd474f64391b79ff4674"
+REVISION = "d5a62a9f336525cb21f3a93213ba897b8d5d5515"
 LICENSE = "MIT"
 TOOL = "ilo"
-DIGEST = "0004b4bcd901ce3dd5ab26b984d9765d37c71661f6913aa84926acb70b2016b6"
-ARTIFACT = "suite.ilo"
-LAUNCH = ["{tools}/ilo", "run", "--no-hints", "suite.ilo"]
+DIGEST = "69a1f1d86d81196cdf789bd9f2c9a5dfa589a1665d092253807846129f00244b"
+ARTIFACT = "suite.@"
+LAUNCH = ["{tools}/ilo", "run", "--no-hints", "suite.@"]
 RUN_ENV = {}
 INPUT = "stdin"
 

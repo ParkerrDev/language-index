@@ -1,6 +1,7 @@
 """Collect the complete local study. Run as a module from the repository root."""
 
 import argparse
+from functools import cache
 from datetime import datetime, timezone
 import gzip
 import json
@@ -15,6 +16,7 @@ from evaluation.observe import Capture
 from .build import sha, HERE, LANGS as ORIGINAL
 from .ports import CATALOGUE
 from .toolchains import LANGS, build, channel, plan
+from .ports import EVERY
 from .cases import TASKS, cases
 
 TIMER = Path("evaluation/observe/meter.c")
@@ -32,23 +34,31 @@ BLOCKS = 4
 COPIES = 4
 
 
-EDITION = 10
-NINE_FIELD = {k: v for k, v in LANGS.items() if k != "V"}
-# Edition 9 adds these entries and moves Omega to its committed compiler.
-NINTH = ("Sweat", "BuildLang", "Goose", "Ultraviolet", "VibeLang", "Idris", "F*")
-EIGHTH = {k: v for k, v in NINE_FIELD.items() if k not in NINTH}
-SIXTH = {k: v for k, v in EIGHTH.items() if k != "Rattle"}
-FIFTH = {k: v for k, v in LANGS.items() if k not in CATALOGUE}
-FOURTH = {k: v for k, v in FIFTH.items() if k not in ("Omega", "Koru")}
-THIRD = {k: v for k, v in FOURTH.items() if k != "Fire"}
-SECOND = {k: v for k, v in THIRD.items() if k not in ("Alien", "Gig")}
+EDITION = 11
+# Edition 11 replaces bawk, an AWK interpreter written in Blood, with Blood itself
+# (RETIRED in ports.py). LANGS is the current field; EVERY keeps the retired entries.
+
+
+FROZEN_PATH = Path(__file__).with_name("frozen.json.gz")
+FROZEN_LAST = 10  # Editions up to this one are checked against frozen.json.gz.
+
+
+@cache
+def frozen(edition):
+    """The protocol, field, plans and versions an earlier edition measured.
+
+    Ports and toolchains move to new versions between editions. Each earlier
+    edition keeps what it measured here, so its archive still validates."""
+    data = json.loads(gzip.decompress(FROZEN_PATH.read_bytes()))
+    return data[str(edition)]
 
 
 def field_for(edition):
-    if type(edition) is not int or edition not in (1, 2, 3, 4, 5, 6, 7, 8, 9, EDITION):
+    if type(edition) is not int or edition not in (*range(1, FROZEN_LAST + 1), EDITION):
         raise ValueError("unknown edition")
-    # Edition 8 keeps the edition 7 field and changes the Metal port and the memory reading.
-    return {1: ORIGINAL, 2: SECOND, 3: THIRD, 4: FOURTH, 5: FIFTH, 6: SIXTH, 7: EIGHTH, 8: EIGHTH, 9: NINE_FIELD, EDITION: LANGS}[edition]
+    if edition <= FROZEN_LAST:
+        return {k: EVERY[k] for k in frozen(edition)["field"]}
+    return dict(LANGS)
 
 
 def schedule(edition=EDITION):
@@ -69,138 +79,34 @@ def schedule(edition=EDITION):
 
 
 def protocol(edition=EDITION):
-    # The original collector is preserved in release 18bbad82. Its task and
-    # fixture sources are shared. Replay each edition in its original order.
-    field_for(edition)
-    manifest = dict(
+    """The manifest an archive must carry: every script, fixture and port it ran."""
+    if edition <= FROZEN_LAST:
+        return frozen(edition)["protocol"]
+    field = field_for(edition)
+    names = (
+        "design.md", "build.py", "emit.py", "cases.py", "programs.py", "run.py",
+        "expanded.md", "ports.py", "toolchains.py", "drivers.py", "formatted.kova",
+        "functional.py", "functional_build.py", "fire.py", "omega.py", "koru.py", "short.py",
+        *(f"edition{n}.md" for n in range(3, edition + 1)),
+    )
+    listed = HERE / "catalogue"
+    paths = [HERE / name for name in names] + [listed / "__init__.py"] + [
+        listed / (module.__name__.rsplit(".", 1)[1] + ".py")
+        for name, module in CATALOGUE.items() if name in field
+    ]
+    scripts = {str(path.relative_to(HERE)): sha(path.read_bytes()) for path in paths}
+    scripts[TIMER.name] = sha(TIMER.read_bytes())
+    scripts[PEAK.name] = sha(PEAK.read_bytes())
+    return dict(
         columns=FIELDS,
         blocks=BLOCKS,
         copies=COPIES,
-        scripts={
-            p.name: sha(p.read_bytes())
-            for p in [
-                HERE / name
-                for name in (
-                    "design.md",
-                    "build.py",
-                    "emit.py",
-                    "cases.py",
-                    "programs.py",
-                    "run.py",
-                )
-            ]
-            + [TIMER]
-        },
+        scripts=scripts,
         fixtures={t: sha(json.dumps(cases(t)).encode()) for t in TASKS},
         families=TASKS,
+        edition=edition,
+        memory="exact peak from VmHWM at exit, one untimed launch per trial",
     )
-    if edition == 1:
-        manifest["scripts"]["run.py"] = (
-            "4738f79c549515e3357e56ea9fd484d5845b9c3c71ca5143662c5e84f0ac9354"
-        )
-    else:
-        manifest["edition"] = edition
-        for name in (
-            "expanded.md",
-            "ports.py",
-            "toolchains.py",
-            "drivers.py",
-            "formatted.kova",
-        ):
-            manifest["scripts"][name] = sha((HERE / name).read_bytes())
-    if edition == 2:
-        # Edition 2 collector at c23b8e61. Regenerate and check all sources too.
-        manifest["scripts"].update({
-            "run.py": "259e507a5c5360484b8e02479fbd8a1b540031fa645bc601e5a9941550709085",
-            "ports.py": "7db13289cd6817e73ae5102de928ae0050a54375e123103be8bab5d08661d219",
-            "toolchains.py": "dd4cbf546d855c660d262c81d6d6ae8ef2e3b8a8a442855ca8d682f9c7f43ce8",
-        })
-    if edition >= 3:
-        for name in ("edition3.md", "functional.py", "functional_build.py"):
-            manifest["scripts"][name] = sha((HERE / name).read_bytes())
-    if edition == 3:
-        # Edition 3 collector at 2e2de866.
-        manifest["scripts"].update({
-            "run.py": "d863cdb82b75564222d7cbc776606b06c3a501754d25057fb2efb82c1ee15903",
-            "ports.py": "9ee95aadaf7d61ee85bbae7bc9903ded5bb1b6b497a469ce59eeea4f02e8dbc4",
-            "toolchains.py": "d62095b3c88b95e40993c668dcbdfe70fc50e3fb884f119edc924605a6de3b17",
-        })
-    if edition >= 4:
-        for name in ("edition4.md", "fire.py"):
-            manifest["scripts"][name] = sha((HERE / name).read_bytes())
-    if edition == 4:
-        # Edition 4 collector at 3c756270.
-        manifest["scripts"].update({
-            "run.py": "afcffdd2f87fbd08053d7d317be9fc6aa6fc15cfc360462d94d03cb41e4b264a",
-            "ports.py": "5539fb7ae6bf57b2ea7453d4f30f65ee7b29a744aa334e1e5d47dfa3206a4a27",
-            "toolchains.py": "78cc38ef422f3b8ab1fe2c71843df0b797f3666013db53155c7537459ac7b024",
-        })
-    if edition >= 5:
-        for name in ("edition5.md", "omega.py", "koru.py"):
-            manifest["scripts"][name] = sha((HERE / name).read_bytes())
-    if edition == 5:
-        # Edition 5 collector at ae0a064e.
-        manifest["scripts"].update({
-            "run.py": "8958f5f3839b5ccf0bf97ea441588b57bdb78b4c0feb51e0ec3e2380f8815b3e",
-            "ports.py": "f03affd0600bffca7924c842e4632b081c44ab7c3d9e6106b8f4e1e3ee23af3b",
-            "toolchains.py": "327b258dadcb445951605cadb625bb971af324fd29df2cc61968b19fd70d37d0",
-        })
-    if edition >= 6:
-        listed = HERE / "catalogue"
-        for path in [HERE / "edition6.md", listed / "__init__.py"] + [
-            listed / (module.__name__.rsplit(".", 1)[1] + ".py")
-            for name, module in CATALOGUE.items() if name in field_for(edition)
-        ]:
-            manifest["scripts"][str(path.relative_to(HERE))] = sha(path.read_bytes())
-    if edition == 6:
-        # Edition 6 collector at cdb83e57.
-        manifest["scripts"].update({
-            "run.py": "660c9b8373b1a7b1d0f4ffe7b24487aa34cd32334fff341eb0e3da546b362cda",
-            "ports.py": "62fada669d194a1593a0f9399d56232a1d3a58a9ab73d1523a67cdae97e48271",
-            "toolchains.py": "d792331dee011c6c28f1961c6a4a52273c9c8a76f18a28b568c44b74e50b7a55",
-            "catalogue/__init__.py": "bcedccba78a871ee4cf70ea56dd2f839895954341614c784dc1e2f04171b988f",
-        })
-    if edition >= 7:
-        manifest["scripts"]["edition7.md"] = sha((HERE / "edition7.md").read_bytes())
-    if edition == 7:
-        # Edition 7 collector at a99b633b.
-        manifest["scripts"].update({
-            "run.py": "4486c01480665a709677f7c1f6618faef69a58bb52940cb7c2b7d79eafa1a413",
-            "ports.py": "62fada669d194a1593a0f9399d56232a1d3a58a9ab73d1523a67cdae97e48271",
-            "toolchains.py": "d792331dee011c6c28f1961c6a4a52273c9c8a76f18a28b568c44b74e50b7a55",
-        })
-    if edition >= 8:
-        for name in ("edition8.md", "short.py"):
-            manifest["scripts"][name] = sha((HERE / name).read_bytes())
-        manifest["scripts"][PEAK.name] = sha(PEAK.read_bytes())
-        manifest["memory"] = "exact peak from VmHWM at exit, one untimed launch per trial"
-    if 5 <= edition <= 8:
-        # Editions 5 to 8 measured the released Omega compiler dbc6fed8c.
-        manifest["scripts"]["omega.py"] = (
-            "1827be28e67ae862476b0615a075910891c7a070f691a6cfcbc4db6b560ebdda"
-        )
-    if edition in (7, 8):
-        manifest["scripts"]["catalogue/__init__.py"] = (
-            "cdbe4b483077b91be52f7959798386daeb8bf8341b86086ad955bf88b2d142b4"
-        )
-    if edition == 8:
-        # Edition 8 collector at 6b8b66f8.
-        manifest["scripts"].update({
-            "run.py": "966793cd3a3fe5feee71e570a60ef49ddabfecb5561e09a8758ea589b9f7a4a7",
-            "ports.py": "96c8c124e3114b268f03c350e334aac2481d8d9f1854d0e77a71b7643f9071d2",
-            "toolchains.py": "15d2219fd3e6a79c3a4a2731d8a676efa4373e8c25240d146eed1b510679ecba",
-        })
-    if edition >= 9:
-        manifest["scripts"]["edition9.md"] = sha((HERE / "edition9.md").read_bytes())
-    if edition == 9:
-        # Preserve the collector and catalogue from 98ce25be.
-        manifest["scripts"].update({
-            "run.py": "fc4cb0abb0cd69eb1898e1e0538f2dd47d1caf3e0ce63c54050dae4700d2537f",
-            "catalogue/__init__.py": "e5fbc0aba5ae5b1eb269ef16a85b3673af150161fe99b44d98a527c156e0ade4",
-        })
-    if edition >= 10:
-        manifest["scripts"]["edition10.md"] = sha((HERE / "edition10.md").read_bytes())
-    return manifest
 
 
 def launcher(root):

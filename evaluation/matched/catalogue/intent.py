@@ -25,12 +25,12 @@ from . import step
 NAME = "Intent"
 KEY = "intent"
 NOTE = "Compiles to Rust and builds with cargo's release profile, where i64 wraps."
-VERSION = "dev-2061364"
+VERSION = "dev-c8933f0"
 SOURCE = "https://github.com/lhaig/intent"
-REVISION = "206136483a92e70b6c8235434f9c49c71b07261a"
+REVISION = "c8933f0a461db854597328f609464dac695ef7d1"
 LICENSE = "Apache-2.0"
 TOOL = "intentc"
-DIGEST = "a799e08f6d7ca198b08d08cf114953ffe27c1ef4258afaa1b67e17334c13b256"
+DIGEST = "a7cb25cce93f617402b47a0d6bc7bb89dc1d06969e20273df6c5297105e151ad"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

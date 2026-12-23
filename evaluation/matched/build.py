@@ -42,7 +42,7 @@ VERSIONS = dict(
     kt="kotlinc -version",
     pl="perl -e print($^V)",
 )
-PROJECT = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>'
+PROJECT = '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>'
 
 
 def sha(b):

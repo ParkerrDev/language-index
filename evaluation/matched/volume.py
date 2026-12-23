@@ -17,6 +17,7 @@ from .analysis import FAMILIES
 from .build import sha
 from .cases import TASKS, cases
 from .run import LANGS, ENV, field_for
+from .ports import EVERY
 from .startup import existing, measure
 
 VERSION = "volume-v1"
@@ -89,7 +90,7 @@ def run(root, meter, tools, observer=None):
 
 def summarize(rows, names, field=LANGS):
     """Average the two session medians, then take the median across the panel."""
-    if not names or set(names) - LANGS.keys() or len(set(names)) != len(names):
+    if not names or set(names) - EVERY.keys() or len(set(names)) != len(names):
         raise ValueError("Invalid batch field")
     samples = {}
     expected = {}

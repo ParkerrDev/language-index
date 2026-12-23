@@ -14,7 +14,7 @@ from .emit import body
 from .functional import live, writes
 
 VERSION = "0.1.7"
-COMMIT = "b5e68b409a6dcc8c7e585d49924b15fe7ab206b3"
+COMMIT = "a7af76aa7221faa3e75a69c7c7a5e650109574dc"
 ZIG = "0.15.2"
 # Zig 0.15.2 cannot link this host's crt1.o, so the build names a glibc and keeps native CPU features.
 TARGET = "x86_64-linux-gnu.2.39"
@@ -282,9 +282,9 @@ digits = if(i < @as(i64, @intCast(s.len)))
     | else -> g * v
 
 pub tor pick { k: i64, s: string } -> i64
-pick = cond(k)
+pick = switch()
 CASES
-    | c _ -> -1
+    | default -> -1
 
 pub tor argc {} -> usize
 pub tor arg { i: usize } -> string
@@ -306,9 +306,9 @@ def source():
     arms = []
     for i, t in enumerate(TASKS):
         if t in NUMERIC:
-            arms.append(f"    | c x when x == {i} |> digits(s, i: 0, g: 1, v: 0): vn |> q{i}(vn): z -> z")
+            arms.append(f"    | [k == {i}] |> digits(s, i: 0, g: 1, v: 0): vn |> q{i}(vn): z -> z")
         else:
-            arms.append(f"    | c x when x == {i} |> q{i}(vs: s): z -> z")
+            arms.append(f"    | [k == {i}] |> q{i}(vs: s): z -> z")
     return PREFIX + "\n" + "\n\n".join(kernels().values()) + "\n" + DRIVER.replace("CASES", "\n".join(arms))
 
 

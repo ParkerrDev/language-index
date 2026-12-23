@@ -21,7 +21,7 @@ from .catalog import directory, SITE, utilities, historical
 from .pages import headline
 from . import fire, koru, omega
 from .functional_build import ALIEN, GIG
-from .run import EDITION, field_for, ENV, FIELDS, TASKS, BLOCKS, protocol, schedule
+from .run import EDITION, FROZEN_LAST, field_for, frozen, ENV, FIELDS, TASKS, BLOCKS, protocol, schedule
 
 RUNS = SITE / "matched-runs"
 STARTUP = SITE / "matched-startup"
@@ -34,6 +34,9 @@ ASSET = re.compile(
 
 @cache
 def specification(edition):
+    if edition <= FROZEN_LAST:
+        old = frozen(edition)
+        return old["protocol"], old["plans"]
     field = field_for(edition)
     return protocol(edition), {name: plan(name, edition) for name in field}
 
@@ -45,7 +48,7 @@ def require(ok, what):
 
 def validate(data):
     edition = data["protocol"].get("edition", 1)
-    require(type(edition) is int and edition in (1, 2, 3, 4, 5, 6, 7, 8, 9, EDITION), "edition")
+    require(type(edition) is int and edition in (*range(1, FROZEN_LAST + 1), EDITION), "edition")
     manifest, plans = specification(edition)
     require(data["protocol"] == manifest and data["env"] == ENV, "protocol")
     require(set(data["entries"]) == set(plans), "implementation set")
@@ -61,6 +64,11 @@ def validate(data):
         )
     if edition >= 2:
         require(
+            re.fullmatch("[a-f0-9]{64}", data["entries"]["Scala"]["library"]),
+            "Scala library",
+        )
+    if 2 <= edition <= FROZEN_LAST:
+        require(
             data["entries"]["ZeroLang"]["version"].startswith("zero 0.3.4 "),
             "ZeroLang source compiler",
         )
@@ -68,36 +76,39 @@ def validate(data):
             data["entries"]["Blood (bawk)"]["version"].startswith("bawk "),
             "Blood interpreter",
         )
-        require(
-            re.fullmatch("[a-f0-9]{64}", data["entries"]["Scala"]["library"]),
-            "Scala library",
-        )
-    if edition >= 3:
-        for lang, version in (
-            ("Gig", f"Gig 0.1.0-dev ({GIG[:8]})"),
-            ("Alien", f"Alien {ALIEN[:8]} (native O2)"),
-        ):
+    if edition <= FROZEN_LAST:
+        for lang, version in frozen(edition)["versions"].items():
             info = data["entries"][lang]
-            require(info["version"] == version and info["tool"] == info["artifact"], lang)
-    if edition >= 4:
-        info = data["entries"]["Fire"]
-        version = f"Fire {fire.VERSION} (native, system dialect)"
-        require(info["version"] == version and info["tool"] == info["artifact"], "Fire")
-    if edition >= 5:
-        omega_version = omega.NEXT_VERSION if edition >= 9 else omega.VERSION
-        for lang, version in (
-            ("Omega", f"Omega {omega_version} (native, OM-2)"),
-            ("Koru", f"Koru {koru.VERSION} ({koru.COMMIT[:9]}, Zig {koru.ZIG}, ReleaseFast)"),
-        ):
-            info = data["entries"][lang]
-            require(info["version"] == version and info["tool"] == info["artifact"], lang)
-    if edition >= 6:
-        for lang, module in CATALOGUE.items():
-            if lang in plans:
-                require(data["entries"][lang]["version"] == f"{lang} {module.VERSION}", lang)
+            require(info["version"] == version, lang)
+            if lang in ("Gig", "Alien", "Fire", "Omega", "Koru"):
+                require(info["tool"] == info["artifact"], lang)
+    else:
+        current_versions(data, plans)
     if edition >= 8:
         require(re.fullmatch("[a-f0-9]{64}", data.get("peak", "")), "memory launcher")
         require(data["entries"]["Metal"]["tool"] == data["entries"]["Metal"]["artifact"], "Metal")
+    return finish_checks(data, edition)
+
+
+def current_versions(data, plans):
+    """Versions the current code pins, for an edition collected after the freeze."""
+    for lang, version in (
+        ("Gig", f"Gig 0.1.0-dev ({GIG[:8]})"),
+        ("Alien", f"Alien {ALIEN[:8]} (native O2)"),
+        ("Fire", f"Fire {fire.VERSION} (native, system dialect)"),
+        ("Omega", f"Omega {omega.LATEST_VERSION} (native, OM-2)"),
+        ("Koru", f"Koru {koru.VERSION} ({koru.COMMIT[:9]}, Zig {koru.ZIG}, ReleaseFast)"),
+    ):
+        info = data["entries"][lang]
+        require(info["version"] == version and info["tool"] == info["artifact"], lang)
+    # ZeroLang stays on 0.3.4, the last release of the compiled language.
+    require(data["entries"]["ZeroLang"]["version"].startswith("zero 0.3.4 "), "ZeroLang source compiler")
+    for lang, module in CATALOGUE.items():
+        if lang in plans:
+            require(data["entries"][lang]["version"] == f"{lang} {module.VERSION}", lang)
+
+
+def finish_checks(data, edition):
     require(re.fullmatch("[a-f0-9]{40}", data["revision"]), "revision")
     require("observer_shares_target_cpu" not in data["host"]["risks"], "sampler placement")
     require(data["host"]["samples"] > 0 and data["model"] and data["cpu"] >= 0, "host")

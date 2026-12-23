@@ -23,6 +23,10 @@ tiered JIT that `lumen run` enables, which measured no faster on this suite.
 The dispatch is split into match cells of 24 arms, since registers are not
 reused across arms, and routed by a match rather than `return run0(k, a)`,
 which compiles to a tail call that crashes the 0.6.3 VM.
+
+Edition 11 runs the same port on 0.7.0, which needs no change: `if ... then
+... else` still yields null and there is still no ord. 0.7.0 can index a
+Bytes value, but the hex_encode route still works, so it is kept.
 """
 
 import ast
@@ -36,12 +40,12 @@ NAME = "Lumen"
 KEY = "lumen"
 NOTE = "Runs through lumen test, because lumen run always prints banner lines on stdout. The test runner skips the JIT that lumen run enables. Reads its inputs on stdin."
 NOTE = "Register VM through `lumen test`, since `lumen run` adds status lines to stdout. Reads its inputs on stdin. Faulting and/or become match expressions. Int traps on overflow."
-VERSION = "0.6.3"
+VERSION = "0.7.0"
 SOURCE = "https://github.com/alliecatowo/lumen"
-REVISION = "067f11c874add6221fb0cdc20b77aed22e811b1d"
+REVISION = "43ae8ac2fa5b20700e5306a2292e9564fe539efc"
 LICENSE = "MIT"
 TOOL = "lumen"
-DIGEST = "05f7e7810812015472c626a50be0921788ce5c227af32027a13041144613b652"
+DIGEST = "9018b11a4100734671055b9f3b9321d622e38dc90ed7d54fb4cccf747f3371e1"
 ARTIFACT = "suite.lm"
 LAUNCH = ["{tools}/lumen", "test", "suite.lm"]
 RUN_ENV = {}

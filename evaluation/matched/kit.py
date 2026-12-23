@@ -14,7 +14,7 @@ from .functional_build import required
 from .toolchains import LANGS, files
 
 MODULES = """analysis.py correctness.py robustness.py volume.py build.py cases.py drivers.py emit.py local.py ports.py programs.py
-functional.py functional_build.py edition3.md fire.py edition4.md omega.py koru.py edition5.md edition6.md edition7.md edition8.md edition9.md edition10.md short.py run.py toolchains.py score.py startup.py tokens.py tokens.json formatted.kova design.md expanded.md Cargo.lock.in Cargo.toml.in clippy.toml"""
+functional.py functional_build.py edition3.md fire.py edition4.md omega.py koru.py edition5.md edition6.md edition7.md edition8.md edition9.md edition10.md edition11.md frozen.json.gz short.py run.py toolchains.py score.py startup.py tokens.py tokens.json formatted.kova design.md expanded.md Cargo.lock.in Cargo.toml.in clippy.toml"""
 
 
 def sources():
@@ -176,7 +176,8 @@ def package(folder, entries, raw):
         meta["entries"][name] = info
         contents["native/" + ext] = image
         checkout = required(name.upper() + "_ROOT")
-        terms = [(checkout / n).read_bytes() for n in ("LICENSE", "NOTICE") if (checkout / n).exists()]
+        names = sorted(p.name for p in checkout.glob("LICENSE*") if p.is_file()) + ["NOTICE"]
+        terms = [(checkout / n).read_bytes() for n in names if (checkout / n).is_file()]
         contents[f"native/licenses/{ext}.txt"] = b"\n".join(terms)
     contents["native/manifest.json"] = (json.dumps(meta, indent=2) + "\n").encode()
     buf = io.BytesIO()

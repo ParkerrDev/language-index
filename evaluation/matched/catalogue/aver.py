@@ -23,9 +23,9 @@ Aver's arbitrary-precision integer.
 The docs name the bytecode VM for development and Rust code generation for
 deployment, so the suite is compiled with `aver compile` and built with
 `cargo build --release` as docs/rust.md prescribes. The runtime crate the
-generated project needs (aver-rt 0.4.24-dev, from the same commit) is not
-published, so it is kept beside the compiler and named with AVER_RUNTIME_PATH,
-the documented switch for that.
+generated project pins (aver-rt =0.4.23, from the same commit, also on
+crates.io) is kept beside the compiler and named with AVER_RUNTIME_PATH, the
+documented switch for a local runtime, so cargo builds offline.
 """
 
 import ast
@@ -40,12 +40,12 @@ from . import step
 NAME = "Aver"
 KEY = "aver"
 NOTE = "Native build through its Rust backend. Loops, branches and returns are lowered to 447 functions, since Aver has none of them."
-VERSION = "0.40.0-dev"
+VERSION = "0.40.0"
 SOURCE = "https://github.com/jasisz/aver"
-REVISION = "3f4a835ab015b93a7d9b7c7612ab9dffc003c473"
+REVISION = "fd090ae015c24b61814fe98d2a33ea5558f1e2ce"
 LICENSE = "MIT"
 TOOL = "aver"
-DIGEST = "445d9bc220fc8fc4becd80ec33e8b732158464b42e1069d1c2dad4e8de0757f1"
+DIGEST = "f913e9f2851457be4f4670e882f5bd7d8cbd1431c618b1bdbd6d6b8ece5392ce"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

@@ -568,5 +568,21 @@
   "license": "MIT",
   "logo": "vlang.svg",
   "color": "#536b8a"
+ },
+ "Blood": {
+  "impl": "Blood",
+  "site": "https://blood-lang.org/",
+  "source": "https://github.com/anomalyco/blood",
+  "license": "MIT",
+  "logo": "blood.svg",
+  "color": "#da1f39"
+ },
+ "H": {
+  "impl": "H",
+  "site": "https://h-lang.dev/",
+  "source": "https://github.com/hlangdev/h-lang",
+  "license": "Apache-2.0",
+  "logo": "hlang.png",
+  "color": "#c8234f"
  }
 }

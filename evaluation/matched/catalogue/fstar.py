@@ -37,12 +37,12 @@ NOTE = (
     "with --lax, so overflow is not proved and arithmetic wraps. The table, string bytes and argv "
     "bind OCaml's own through custard_extern."
 )
-VERSION = "v2026.12.06"
-SOURCE = "https://github.com/FStarLang/FStar/releases/tag/v2026.12.06"
-REVISION = "0d8280a1334fbb451565ec9936b718e430631d51"
+VERSION = "v2026.12.20"
+SOURCE = "https://github.com/FStarLang/FStar/releases/tag/v2026.12.20"
+REVISION = "5087496e942ff076973b8ce24ef70a2ac4d48fbf"
 LICENSE = "Apache-2.0"
 TOOL = "fstar/bin/fstar.exe"
-DIGEST = "ed12376104965315e804ea1c52775207b22b311f694135026c494433fc19dc68"
+DIGEST = "2f28ebf9ca20eaf83ffee289d92c93b7bfdd8d908cc2ff6ac2f400ee473e471f"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

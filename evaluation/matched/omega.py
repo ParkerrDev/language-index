@@ -19,6 +19,16 @@ NEXT_VERSION = "4c2401362"
 NEXT_COMMIT = "4c2401362d56e58aaadd6ec9e7e11595bb326adb"
 NEXT_COMPILER = "8c1be04509e56faf54863b5a6c2f2663c5ad8dfce3b0b91f9682349a877a30f8"
 OMEGA_UPDATE = 9
+SHORT_VERSION = "9c4b9ef47"
+SHORT_COMMIT = "9c4b9ef473085e3910bd6743ead9b4ce96b3ef9a"
+SHORT_COMPILER = "283e1024fb2a9553c5e2778cef3391e311d5ae1d6a15e1d03a7eae73b2c20216"
+# The short {} port waits for a public compiler: no public Omega commit accepts it yet.
+OMEGA_SHORT = 12
+# Edition 11 runs the OM-2 source on the newest public compiler, tag v1.3.0.
+LATEST_VERSION = "89ff76906"
+LATEST_COMMIT = "89ff769063fb6377e55b10632bc64cd10eae6285"
+LATEST_COMPILER = "cbffc17ce01858c85bde3e6fca477e3c269a26a9ee595b612755efaf7ab41d55"
+OMEGA_LATEST = 11
 OPS = {
     ast.Add: "add",
     ast.Sub: "sub",
@@ -285,8 +295,266 @@ class Emitter:
 
 
 @cache
-def kernels():
+def kernels(edition=None):
+    if edition is not None and edition >= OMEGA_SHORT:
+        return short_kernels()
     return {t: Emitter(t).render() for t in TASKS}
+
+
+SHORT_REGISTERS = "abcdefghijklmnopqrstuvwxyz"
+SHORT_OPS = {
+    ast.Add: "+",
+    ast.Sub: "-",
+    ast.Mult: "*",
+    ast.FloorDiv: "/",
+    ast.Mod: "%",
+    ast.Eq: "==",
+    ast.NotEq: "!=",
+    ast.Lt: "<",
+    ast.Gt: ">",
+    ast.LtE: "<=",
+    ast.GtE: ">=",
+}
+SHORT_LEVEL = {"||": 1, "&&": 2, "+": 4, "-": 4, "*": 5, "/": 5, "%": 5}
+
+
+class ShortKernel:
+    """Emit one task in Omega's opt-in `short { ... }` surface (matching short.py)."""
+
+    def __init__(self, task):
+        self.nodes = body(task)
+        self.live = {"n" if task in NUMERIC else "length": "a"}
+        self.scopes = [[]]
+
+    def expr(self, e, above=0):
+        if isinstance(e, ast.Constant):
+            return str(e.value)
+        if isinstance(e, ast.Name):
+            return self.live[e.id]
+        if isinstance(e, ast.Call) and ast.unparse(e) == "len(s)":
+            return self.live["length"]
+        if isinstance(e, ast.Subscript):
+            return ("s" if e.value.id == "s" else "t") + "[" + self.expr(e.slice) + "]"
+        if isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.USub):
+            return self.binary("-", ast.Constant(0), e.operand, above)
+        if isinstance(e, ast.BinOp):
+            return self.binary(SHORT_OPS[type(e.op)], e.left, e.right, above)
+        if isinstance(e, ast.Compare) and len(e.ops) == 1:
+            return self.binary(SHORT_OPS[type(e.ops[0])], e.left, e.comparators[0], above)
+        if isinstance(e, ast.BoolOp):
+            op = "&&" if isinstance(e.op, ast.And) else "||"
+            level = SHORT_LEVEL[op]
+            text = op.join(self.expr(v, level + 1) for v in e.values)
+            return "(" + text + ")" if level < above else text
+        raise ValueError(ast.dump(e))
+
+    def binary(self, op, left, right, above):
+        level = SHORT_LEVEL.get(op, 3)
+        text = self.expr(left, level) + op + self.expr(right, level + 1)
+        return "(" + text + ")" if level < above else text
+
+    def block(self, nodes, last=False):
+        self.scopes.append([])
+        rows = [self.statement(n, last and i == len(nodes) - 1) for i, n in enumerate(nodes)]
+        for name in self.scopes.pop():
+            del self.live[name]
+        return [row for row in rows if row]
+
+    def inner(self, nodes):
+        rows = self.block(nodes)
+        return rows[0] if len(rows) == 1 else "{" + " ".join(rows) + "}"
+
+    def statement(self, n, last):
+        if isinstance(n, ast.Return):
+            value = self.expr(n.value)
+            return value if last else "return " + value
+        if isinstance(n, ast.While):
+            return "while " + self.expr(n.test) + " " + self.inner(n.body)
+        if isinstance(n, ast.If):
+            then = self.inner(n.body)
+            if not n.orelse:
+                return "if " + self.expr(n.test) + " " + then
+            if then[0] != "{" and self.open(n.body[0]):
+                then = "{" + then + "}"
+            return "if " + self.expr(n.test) + " " + then + " else " + self.inner(n.orelse)
+        if isinstance(n, ast.AugAssign):
+            name, value = self.live[n.target.id], self.expr(n.value)
+            op = SHORT_OPS[type(n.op)]
+            return name + op + op if value == "1" and op in "+-" else name + op + "=" + value
+        if not isinstance(n, ast.Assign) or len(n.targets) != 1:
+            raise ValueError(ast.dump(n))
+        target, value = n.targets[0], n.value
+        if isinstance(target, ast.Subscript):
+            return "t[" + self.expr(target.slice) + "]=" + self.expr(value)
+        if target.id == "table":
+            return ""
+        text = self.expr(value)
+        if target.id not in self.live:
+            self.live[target.id] = next(r for r in SHORT_REGISTERS if r not in self.live.values())
+            self.scopes[-1].append(target.id)
+        return self.live[target.id] + "=" + text
+
+    def open(self, n):
+        if isinstance(n, ast.If):
+            return not n.orelse or (len(n.orelse) == 1 and self.open(n.orelse[0]))
+        return isinstance(n, ast.While) and len(n.body) == 1 and self.open(n.body[0])
+
+    def generate(self, i):
+        return f"q{i}(a) " + " ".join(self.block(self.nodes, True))
+
+
+@cache
+def short_kernels():
+    return {task: ShortKernel(task).generate(i) for i, task in enumerate(TASKS)}
+
+
+SHORT_PREFIX = """target x86linux
+omi
+om2
+global s: [uchar; 256]
+global outb: [uchar; 1024]
+global t: [long; 257]
+short {
+"""
+
+SHORT_DRIVER = """}
+
+fn copy_s(vs: view uchar *) -> void {
+  let n = len(vs);
+  let i = ulong(0);
+  while i < n {
+    s[i] = vs[i];
+    i = i + 1;
+  }
+}
+
+fn parse(vs: view uchar *) -> long {
+  let v = long(0);
+  let g = long(1);
+  let i = ulong(0);
+  let n = len(vs);
+  while i < n {
+    let c = long(vs[i]);
+    if c == 45 {
+      g = -g;
+    } else {
+      v = v * 10 + (c - 48);
+    }
+    i = i + 1;
+  }
+  return g * v;
+}
+
+fn is_num(k: long) -> long {
+  if k <= 11 { return 1; }
+  if k == 44 { return 1; }
+  if (k >= 51) && (k <= 53) { return 1; }
+  if k == 76 { return 1; }
+  if (k >= 78) && (k <= 82) { return 1; }
+  return 0;
+}
+
+fn line(p: ulong, v: long) -> ulong {
+  if v < 0 {
+    outb[p] = 45;
+    p = p + 1;
+  }
+  let e = p;
+  let x = v / 10;
+  while x != 0 {
+    e = e + 1;
+    x = x / 10;
+  }
+  x = v;
+  let q = e;
+  while true {
+    let d = x % 10;
+    if d < 0 {
+      d = -d;
+    }
+    outb[q] = uchar(d + 48);
+    x = x / 10;
+    if x == 0 {
+      break;
+    }
+    q = q - 1;
+  }
+  outb[e + 1] = 10;
+  return e + 2;
+}
+
+fn flush(p: ulong) -> ulong {
+  let w = ulong(0);
+  while w < p {
+    let r = write(1, outb, w, p - w);
+    if r <= 0 {
+      exit(3);
+    }
+    w = w + ulong(r);
+  }
+  return 0;
+}
+
+PICK
+fn main() -> int {
+  let c = ulong(argcnt());
+  if c < 2 {
+    return 2;
+  }
+  let buf = new [uchar; 256](0);
+  let m = argread(1, buf, 0, 256);
+  let k = parse(part(buf, 0, ulong(m)));
+  let p = ulong(0);
+  let i = ulong(2);
+  while i < c {
+    m = argread(i, buf, 0, 256);
+    if m < 0 {
+      return 2;
+    }
+    p = line(p, pick(k, part(buf, 0, ulong(m))));
+    if p > 960 {
+      p = flush(p);
+    }
+    i = i + 1;
+  }
+  p = flush(p);
+  return 0;
+}
+"""
+
+
+def _short_binary_branches(low, high, ind):
+    if high - low <= 3:
+        lines = []
+        for i in range(low, high):
+            lines += [f"{ind}if k == {i} {{ return q{i}(a); }}"]
+        return lines
+    mid = (low + high) // 2
+    return [
+        f"{ind}if k < {mid} {{",
+        *_short_binary_branches(low, mid, ind + "  "),
+        f"{ind}}} else {{",
+        *_short_binary_branches(mid, high, ind + "  "),
+        f"{ind}}}",
+    ]
+
+
+def short_binary_dispatch():
+    tasks = list(TASKS)
+    lines = [
+        "fn pick(k: long, vs: view uchar *) -> long {",
+        "  let a = long(0);",
+        "  if is_num(k) != 0 {",
+        "    a = parse(vs);",
+        "  } else {",
+        "    copy_s(vs);",
+        "    a = long(len(vs));",
+        "  }",
+        *_short_binary_branches(0, len(tasks), "  "),
+        "  exit(2);",
+        "}",
+    ]
+    return "\n".join(lines) + "\n"
 
 
 PREFIX = """target x86linux
@@ -416,7 +684,14 @@ def binary_dispatch(low=0, high=None):
 
 
 def source(edition=None):
-    # Like Metal's short procedures, no edition means the current one.
+    # Editions 5-8: linear OM-2; Editions 9-10: binary-search OM-2; Edition 11+: opt-in short {}.
+    if edition is not None and edition >= OMEGA_SHORT:
+        return (
+            SHORT_PREFIX
+            + "\n".join(short_kernels().values())
+            + "\n"
+            + SHORT_DRIVER.replace("PICK", short_binary_dispatch())
+        )
     pick = binary_dispatch() if edition is None or edition >= OMEGA_UPDATE else dispatch()
     driver = indent(DRIVER.replace("PICK", pick))
     return PREFIX + "\n" + "\n\n".join(kernels().values()) + "\n" + driver
@@ -427,24 +702,40 @@ def build(folder, edition=None):
     if not os.environ.get("OMEGA_ROOT"):
         raise ValueError("set OMEGA_ROOT to the compiler described in edition9.md")
     root = Path(os.environ["OMEGA_ROOT"]).resolve(strict=True)
-    if edition is None or edition >= OMEGA_UPDATE:
+    if edition is not None and edition >= OMEGA_SHORT:
+        candidates = [root / "seed/out/omc-x86_64", root / "omc"]
+        compiler = next((p for p in candidates if p.is_file()), candidates[0])
+        if sha256(compiler.read_bytes()).hexdigest() != SHORT_COMPILER:
+            raise ValueError(f"expected omc from Omega {SHORT_VERSION}")
+        version = SHORT_VERSION
+        label = f"Omega {version} (native, OM-2 short)"
+    elif edition is not None and edition >= OMEGA_LATEST:
+        candidates = [root / "seed/out/omc-x86_64", root / "omc"]
+        compiler = next((p for p in candidates if p.is_file()), candidates[0])
+        if sha256(compiler.read_bytes()).hexdigest() != LATEST_COMPILER:
+            raise ValueError(f"expected omc from Omega {LATEST_VERSION}")
+        version = LATEST_VERSION
+        label = f"Omega {version} (native, OM-2)"
+    elif edition is None or edition >= OMEGA_UPDATE:
         candidates = [root / "seed/out/omc-x86_64", root / "omc"]
         compiler = next((p for p in candidates if p.is_file()), candidates[0])
         if sha256(compiler.read_bytes()).hexdigest() != NEXT_COMPILER:
             raise ValueError(f"expected omc from Omega {NEXT_VERSION}")
         version = NEXT_VERSION
+        label = f"Omega {version} (native, OM-2)"
     else:
         compiler = root / "omc"
         if sha256(compiler.read_bytes()).hexdigest() != COMPILER:
             raise ValueError(f"expected omc from Omega {VERSION}")
         version = VERSION
+        label = f"Omega {version} (native, OM-2)"
     code = (folder / "Suite.om").read_bytes()
     image = subprocess.run(
         [compiler], input=code, stdout=subprocess.PIPE, check=True, timeout=120
     )
     (folder / "suite").write_bytes(image.stdout)
     (folder / "suite").chmod(0o755)
-    return f"Omega {version} (native, OM-2)"
+    return label
 
 
 if __name__ == "__main__":

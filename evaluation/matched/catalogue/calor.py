@@ -8,8 +8,8 @@ output unchanged. `s.Length` is O(1), so it is inlined. Functions that use the
 table declare the `alloc,mut` effects the compiler requires. The compiler wraps
 + - * and casts in `checked`, so overflow traps, Calor's default. The dispatch is
 a `match`, as the reference asks for three or more constants. The C# builds with
-the C# entry's net10.0 project and the .NET entries' flags, and launches on the
-same private .NET 10 runtime as those entries.
+the C# entry's net11.0 project and the .NET entries' flags, and launches on the
+same .NET 11 runtime as those entries.
 """
 
 import ast
@@ -34,9 +34,9 @@ DIGEST = "cc7e35f98dacec9d43148806b9f6190f821ae43c86dca0ef8de81341effce766"
 ARTIFACT = "out/Suite.dll"
 LAUNCH = ["dotnet", "out/Suite.dll"]
 RUN_ENV = {}
-# The study's .NET entries launch on the `dotnet` first on PATH, a .NET 10
+# The study's .NET entries launch on the `dotnet` first on PATH, a .NET 11
 # runtime. MATCHED_DOTNET_SDK may name another `dotnet` with an SDK that
-# builds the net10.0 project when that runtime ships none.
+# builds the net11.0 project when that runtime ships none.
 SDK = os.environ.get("MATCHED_DOTNET_SDK", "dotnet")
 
 OPS = {
