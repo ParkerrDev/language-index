@@ -26,7 +26,7 @@ On the site you can:
 curl -fsSL https://language-index.parkerhunt.me/bench.py | python3 -I -
 ```
 
-On Linux x86-64 this times nine of the languages from checksummed downloads in
+On Linux x86-64 this times eight of the languages from checksummed downloads in
 about a minute and prints a ranked table. macOS and other Linux CPUs run C and
 Python with a C compiler. It needs Python 3.10 or later and curl. Nothing is
 installed or uploaded: the results are saved in a new folder where you run it.
