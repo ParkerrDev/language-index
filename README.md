@@ -1,4 +1,4 @@
-<img src="site/favicon.svg" width="72" alt="Agentic Language Index logo">
+<img src="site/logo.svg" width="72" alt="Agentic Language Index logo">
 
 # Agentic Language Index
 
