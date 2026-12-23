@@ -1,6 +1,6 @@
 # Adding a language
 
-The short version is on the site: [Add a language](https://language-index.parkerrhunt.workers.dev/submit/).
+The short version is on the site: [Add a language](https://language-index.parkerhunt.me/submit/).
 
 ## Suggest one
 

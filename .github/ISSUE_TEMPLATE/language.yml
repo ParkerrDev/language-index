@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks. A few facts are enough for us to write the port. If you would rather write it yourself, see [Add a language](https://language-index.parkerrhunt.workers.dev/submit/).
+        Thanks. A few facts are enough for us to write the port. If you would rather write it yourself, see [Add a language](https://language-index.parkerhunt.me/submit/).
   - type: input
     id: name
     attributes:

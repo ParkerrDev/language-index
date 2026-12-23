@@ -17,7 +17,7 @@ SITE = ROOT / "site"
 META = ROOT / "meta"
 DIST = ROOT / "dist"
 REPO = "https://github.com/ParkerrDev/language-index"
-ORIGIN = os.environ.get("INDEX_ORIGIN", "https://language-index.parkerrhunt.workers.dev").rstrip("/")
+ORIGIN = os.environ.get("INDEX_ORIGIN", "https://language-index.parkerhunt.me").rstrip("/")
 KIT = ROOT / "kit"
 
 sys.path.insert(0, str(ROOT))

@@ -1,5 +1,5 @@
 PYTHON ?= python3
-export INDEX_ORIGIN ?= https://language-index.parkerrhunt.workers.dev
+export INDEX_ORIGIN ?= https://language-index.parkerhunt.me
 
 .PHONY: site check serve deploy new try
 

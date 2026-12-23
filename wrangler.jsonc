@@ -1,6 +1,8 @@
 {
   "name": "language-index",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "language-index.parkerhunt.me", "custom_domain": true }],
+  // The first address. Links and the benchmark command people copied still use it.
   "workers_dev": true,
   "preview_urls": false,
   "assets": {

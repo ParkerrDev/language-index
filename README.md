@@ -2,7 +2,7 @@
 
 92 programming languages, ranked for coding agents on the same 96 programs.
 
-**[language-index.parkerrhunt.workers.dev](https://language-index.parkerrhunt.workers.dev/)**
+**[language-index.parkerhunt.me](https://language-index.parkerhunt.me/)**
 
 Every language runs the same small programs on one reserved core. Each gets a
 score for what an agent pays for (run time, memory and tokens of code),
@@ -21,7 +21,7 @@ On the site you can:
 ## Run the benchmarks
 
 ```sh
-curl -fsSL https://language-index.parkerrhunt.workers.dev/bench.py | python3 -I -
+curl -fsSL https://language-index.parkerhunt.me/bench.py | python3 -I -
 ```
 
 On Linux x86-64 this times nine of the languages from checksummed downloads in
