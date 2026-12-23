@@ -1,3 +1,5 @@
+<img src="site/favicon.svg" width="72" alt="Agentic Language Index logo">
+
 # Agentic Language Index
 
 92 programming languages, ranked for coding agents on the same 96 programs.
