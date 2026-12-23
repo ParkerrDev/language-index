@@ -18,7 +18,7 @@
   const [t, tu] = split(fmt.ms(lang.m[0])), [m, mu] = split(fmt.mem(lang.m[2])), [st, su] = split(fmt.ms(lang.st));
   const interval = lang.vc ? ` (${lang.vc[1]} to ${lang.vc[2]})` : "";
   $("tiles").replaceChildren(
-    tile("Language Index", fmt.score(lang.x[0]), "", el("b", { text: `#${lang.r} of ${summary.languages}` }), ", " + range),
+    tile("Agentic Language Index", fmt.score(lang.x[0]), "", el("b", { text: `#${lang.r} of ${summary.languages}` }), ", " + range),
     tile("Speed", t, tu, lang.vc ? el("span", { class: lang.vc[0] < 1 ? "up" : null, text: fmt.times(lang.vc[0]) + " C", title: "Median time ratio against C across program families, with its interval" }) : "the baseline", interval, " · score ", el("b", { text: fmt.score(lang.x[1]) })),
     tile("Memory", m, mu, versus(lang.m[2], c.m[2]), " · score ", el("b", { text: fmt.score(lang.x[2]) })),
     tile("Code size", fmt.tok(lang.m[3]), "tokens", versus(lang.m[3], c.m[3]), " · score ", el("b", { text: fmt.score(lang.x[3]) })),

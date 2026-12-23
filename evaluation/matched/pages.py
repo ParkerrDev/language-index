@@ -166,7 +166,7 @@ def headline(path, page, data):
             heading += f'<p>{note}</p>'
         heading += skipped(data.get("excluded", []))
         heading += ('<p>The index now has its own site, with every program and its code: '
-                    '<a href="https://language-index.parkerhunt.me/">Language Index</a>.</p>')
+                    '<a href="https://language-index.parkerhunt.me/">Agentic Language Index</a>.</p>')
         return replace_between(
             page, "<!-- matched:begin -->", "<!-- matched:end -->", heading
         )
@@ -175,11 +175,11 @@ def headline(path, page, data):
     when = datetime.fromisoformat(date).strftime("%d %b %Y %H:%M")
     note = batch_note(data)
     summary = (
-        '<div class="index-intro"><div class="label">Language Index</div>'
+        '<div class="index-intro"><div class="label">Agentic Language Index</div>'
         f'<h2 id="matched-title">{tasks} programs. <span>{count} implementations.</span></h2>'
         "<p>Each implementation runs the same algorithms on the same inputs. "
         'Time, peak memory and source tokens count equally. C sets the baseline at 50 points.</p>'
-        '<div class="bench-links"><a href="https://language-index.parkerhunt.me/">Language Index site</a>'
+        '<div class="bench-links"><a href="https://language-index.parkerhunt.me/">Agentic Language Index site</a>'
         '<a href="leaderboard.html#matched">Overall leaderboard</a>'
         '<a href="leaderboard.html#pareto">Pareto frontier</a><a href="leaderboard.html#compare">Head to head</a>'
         '<a href="leaderboard.html#run">Run locally</a></div>'

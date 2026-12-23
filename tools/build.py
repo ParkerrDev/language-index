@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Language Index site into dist/ from the published study."""
+"""Build the Agentic Language Index site into dist/ from the published study."""
 
 import colorsys
 import hashlib
@@ -239,7 +239,7 @@ class Builder:
 <body data-root="{up}">
 <header class="top">
 <div class="wrap bar">
-<a class="brand" href="{up}">{MARK}<span>Language Index</span></a>
+<a class="brand" href="{up}">{MARK}<span>Agentic Language Index</span></a>
 <nav aria-label="Sections">{nav}</nav>
 <div class="tools">
 <label class="search"><span class="sr">Find a language</span><input id="find" type="search" placeholder="Find a language" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
@@ -286,7 +286,7 @@ class Builder:
 <section class="trio" id="highlights" aria-label="Leaders by measure"></section>
 <section class="panel" id="chart-panel">
 <div class="panel-head">
-<div><h2 id="chart-title">Language Index</h2><p id="chart-note" class="sub"></p></div>
+<div><h2 id="chart-title">Agentic Language Index</h2><p id="chart-note" class="sub"></p></div>
 <div class="seg" id="chart-measure" role="tablist" aria-label="Measure"></div>
 </div>
 <div class="toolbar"><div id="chart-select"></div><div class="kit" id="chart-tools"></div></div>
@@ -334,7 +334,7 @@ class Builder:
         inline = dict(langs=self.data["langs"], summary=s, families=list(self.data["families"]),
                       programs=self.data["programs"], excluded=self.data["excluded"])
         return self.shell(
-            title=f"Language Index: {s['languages']} programming languages ranked for coding agents",
+            title=f"Agentic Language Index: {s['languages']} programming languages ranked for coding agents",
             description=f"Which language should an AI agent write? {s['languages']} languages on the same {s['programs']} programs, ranked on run time, memory and tokens of code. Read every program and every result.",
             body=body, depth=0, page="home", scripts=("shot.js", "home.js"), inline=inline)
 
@@ -389,8 +389,8 @@ class Builder:
                       summary=dict(languages=s["languages"], programs=s["programs"]),
                       c=next(r for r in order if r["n"] == "C"))
         return self.shell(
-            title=f"{name}: rank {row['r']} of {s['languages']} · Language Index",
-            description=f"{name} scores {row['x'][0]:.1f} on the Language Index. Results and source for all {s['programs']} programs.",
+            title=f"{name}: rank {row['r']} of {s['languages']} · Agentic Language Index",
+            description=f"{name} scores {row['x'][0]:.1f} on the Agentic Language Index. Results and source for all {s['programs']} programs.",
             body=body, depth=2, page="language", scripts=("language.js",), inline=inline, path=f"languages/{row['s']}/")
 
     def compare(self):
@@ -411,7 +411,7 @@ class Builder:
 </section>
 """
         inline = dict(langs=self.data["langs"], programs=self.data["programs"], families=list(self.data["families"]))
-        return self.shell(title="Compare two languages · Language Index",
+        return self.shell(title="Compare two languages · Agentic Language Index",
                           description="Put two languages side by side: scores, every kind of program, and the same program's code in both.",
                           body=body, depth=1, page="compare", scripts=("compare.js",), inline=inline, path="compare/")
 
@@ -440,8 +440,8 @@ class Builder:
 </section>
 """
         inline = dict(langs=self.data["langs"], programs=self.data["programs"], families=self.data["families"])
-        return self.shell(title=f"The {s['programs']} programs · Language Index",
-                          description=f"The {s['programs']} matched programs behind the Language Index, with every language's result and code.",
+        return self.shell(title=f"The {s['programs']} programs · Agentic Language Index",
+                          description=f"The {s['programs']} matched programs behind the Agentic Language Index, with every language's result and code.",
                           body=body, depth=1, page="programs", scripts=("programs.js",), inline=inline, path="programs/")
 
     def submit(self):
@@ -450,8 +450,8 @@ class Builder:
         values = dict(programs=s["programs"], answers=f"{s['programs'] * s['batch']:,}", repo=REPO,
                       issue=REPO + "/issues/new?template=language.yml")
         body = re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), text)
-        return self.shell(title="Add a language · Language Index",
-                          description="Suggest a language for the Language Index, or port it yourself with a working starter and a check for all its answers.",
+        return self.shell(title="Add a language · Agentic Language Index",
+                          description="Suggest a language for the Agentic Language Index, or port it yourself with a working starter and a check for all its answers.",
                           body=body, depth=1, page="submit", path="submit/")
 
     def missing(self):
@@ -459,7 +459,7 @@ class Builder:
 <section class="intro"><h1>Nothing here</h1><p class="lede">That page does not exist. The leaderboard has every language.</p>
 <p class="meta"><a class="btn" href="/">Open the leaderboard</a></p></section>
 """
-        return self.shell(title="Not found · Language Index", description="This page does not exist.", body=body, depth=None, page="")
+        return self.shell(title="Not found · Agentic Language Index", description="This page does not exist.", body=body, depth=None, page="")
 
     def method(self):
         s = self.data["summary"]
@@ -490,8 +490,8 @@ class Builder:
                       batch=s["batch"], repo=REPO, volume=volume, revision=s["revision"][:12],
                       kit=len(kit_names()), origin=ORIGIN)
         body = re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), text)
-        return self.shell(title="Method · Language Index",
-                          description="How the Language Index measures and scores languages, what it leaves out, and how to run it yourself.",
+        return self.shell(title="Method · Agentic Language Index",
+                          description="How the Agentic Language Index measures and scores languages, what it leaves out, and how to run it yourself.",
                           body=body, depth=1, page="method", path="method/")
 
 

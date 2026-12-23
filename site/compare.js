@@ -35,7 +35,7 @@
   async function draw() {
     history.replaceState(null, "", `?a=${a.s}&b=${b.s}&p=${program}`);
     $("duel").replaceChildren(
-      tile("Language Index", l => fmt.score(l.x[0]), l => l.x[0]),
+      tile("Agentic Language Index", l => fmt.score(l.x[0]), l => l.x[0]),
       tile("Speed", l => fmt.ms(l.m[0]), l => l.x[1]),
       tile("Memory", l => fmt.mem(l.m[2]), l => l.x[2]),
       tile("Code size", l => fmt.tok(l.m[3]) + " tokens", l => l.x[3]),

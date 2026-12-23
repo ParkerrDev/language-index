@@ -374,14 +374,16 @@ table.plain .num{text-align:right}
   .top nav a{padding:6px 8px}
   .search:not(.inline) input{width:140px}
 }
-@media (max-width:720px){
-  .wrap{padding:0 16px}
+@media (max-width:900px){
   .bar{gap:10px;height:auto;flex-wrap:wrap;padding-top:9px;padding-bottom:9px}
   :root{--top:0px}
   .top{position:static}
   .top nav{order:3;width:100%;margin:0;overflow-x:auto}
-  .top nav{gap:0}.top nav a{padding:6px 6px;font-size:13px}
   .tools{margin-left:auto}
+}
+@media (max-width:720px){
+  .wrap{padding:0 16px}
+  .top nav{gap:0}.top nav a{padding:6px 6px;font-size:13px}
   .search:not(.inline) input{width:120px}.search kbd{display:none}
   .intro{padding:34px 0 22px}
   .ways{grid-template-columns:1fr}.runbox{padding:16px}

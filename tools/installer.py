@@ -1,4 +1,4 @@
-"""Download the verified Language Index runner into an isolated local directory."""
+"""Download the verified Agentic Language Index runner into an isolated local directory."""
 
 import hashlib
 import io

@@ -36,7 +36,7 @@ const LI = (() => {
   // A row is [index, speed, memory, code scores, ms, KiB, tokens]. Charts and
   // columns order by the number they print, scored against C's number.
   const measures = [
-    { key: "index", label: "Index", head: "Index", title: "Language Index", note: "The mean of the speed, memory and code scores. Taller is better.", score: v => v[0], text: v => fmt.score(v[0]) },
+    { key: "index", label: "Index", head: "Index", title: "Agentic Language Index", note: "The mean of the speed, memory and code scores. Taller is better.", score: v => v[0], text: v => fmt.score(v[0]) },
     { key: "speed", label: "Speed", head: "Speed (ms)", title: "Speed", note: "Milliseconds for one run of one program. Taller is faster.", score: (v, c) => against(v[4], c[4]), text: v => msn(v[4]) },
     { key: "memory", label: "Memory", head: "Memory (MB)", title: "Memory", note: "Peak megabytes of one run. Taller is smaller.", score: (v, c) => against(v[5], c[5]), text: v => mbn(v[5]) },
     { key: "code", label: "Code size", head: "Code (tokens)", title: "Code size", note: "Tokens of source for one program. Taller is shorter.", score: (v, c) => against(v[6], c[6]), text: v => fmt.tok(v[6]) },

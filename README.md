@@ -1,4 +1,4 @@
-# Language Index
+# Agentic Language Index
 
 92 programming languages, ranked for coding agents on the same 96 programs.
 

@@ -65,7 +65,7 @@ const Shot = (() => {
     g.fillStyle = t.muted; g.font = font(13); g.fillText(note, PAD, PAD + 42, w - PAD * 2);
     g.strokeStyle = t.line; g.lineWidth = 1;
     g.beginPath(); g.moveTo(PAD, h - 54); g.lineTo(w - PAD, h - 54); g.stroke();
-    g.fillStyle = t.ink; g.font = font(13, 600); g.fillText("Language Index", PAD, h - 28);
+    g.fillStyle = t.ink; g.font = font(13, 600); g.fillText("Agentic Language Index", PAD, h - 28);
     g.fillStyle = t.muted; g.font = font(12); g.textAlign = "right"; g.fillText(foot, w - PAD, h - 28); g.textAlign = "left";
     return [c, g];
   }

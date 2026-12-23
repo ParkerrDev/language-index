@@ -245,7 +245,7 @@
     const cost = (label, raw, text, word) => ({ label, text, score: l => against(raw(l), raw(base)),
       say: (w, l) => raw(l) / raw(w) < 1.005 ? "Level" : `${w.n} is ${fmt.times(raw(l) / raw(w))} ${word}` });
     const lines = [
-      { label: "Language Index", text: l => fmt.score(l.x[0]), score: l => l.x[0],
+      { label: "Agentic Language Index", text: l => fmt.score(l.x[0]), score: l => l.x[0],
         say: (w, l) => w.x[0] - l.x[0] < 0.05 ? "Level" : `${w.n} leads by ${(w.x[0] - l.x[0]).toFixed(1)}` },
       cost("Speed", l => l.m[0], l => fmt.ms(l.m[0]), "faster"),
       cost("Memory", l => l.m[2], l => fmt.mem(l.m[2]), "smaller"),
@@ -293,7 +293,7 @@
   // Pareto frontier ---------------------------------------------------------------
   (() => {
     const axes = [
-      { key: "index", label: "Index", long: "Language Index", up: true, get: l => l.x[0], text: v => fmt.score(v) },
+      { key: "index", label: "Index", long: "Agentic Language Index", up: true, get: l => l.x[0], text: v => fmt.score(v) },
       { key: "speed", label: "Speed", long: "Time per run (ms, log scale)", log: true, get: l => l.m[0], text: v => fmt.ms(v) },
       { key: "memory", label: "Memory", long: "Peak memory (MB, log scale)", log: true, get: l => l.m[2] / 1024, text: v => fmt.mem(v * 1024) },
       { key: "code", label: "Code size", long: "Tokens of source per program", get: l => l.m[3], text: v => fmt.tok(v) + " tokens" },
