@@ -4,7 +4,8 @@ raw <- read.csv(args[1])
 field <- read.csv(args[2], row.names = "implementation", check.names = FALSE)
 claims <- field[rownames(field) != "C", ]
 trials <- subset(raw, block >= 0)
-stopifnot(nrow(trials) == 72192, nrow(field) == 94, nrow(claims) == 93)
+entries <- nrow(field)
+stopifnot(entries >= 94, nrow(trials) == entries * 96 * 2 * 4, nrow(claims) == entries - 1)
 stopifnot(setequal(rownames(field), unique(trials$language)))
 stopifnot(all(table(trials$session, trials$task, trials$language) == 4))
 sessions <- aggregate(cbind(elapsed, cpu, rss) ~ language + family + task + session, trials, median)
@@ -128,7 +129,7 @@ cat("Verified", nrow(field), "index scores, component scores, ranks and omission
 # Startup has its own trials and never enters the composite.
 if (length(args) == 6) {
     probes <- read.csv(args[6])
-    stopifnot(nrow(probes) == 94 * 2 * 301, all(probes$ns > 0))
+    stopifnot(nrow(probes) == entries * 2 * 301, all(probes$ns > 0))
     kept <- subset(probes, block >= 0)
     stopifnot(all(table(kept$language, kept$session) == 300))
     medians <- aggregate(ns ~ language + session, kept, median)

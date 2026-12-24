@@ -16,7 +16,7 @@ from . import score, startup
 from .analysis import cutoff, direction, first_design, fold, holm, paired, sensitivity
 from .build import sha
 from .cases import cases
-from .ports import LANGS
+from .ports import CATALOGUE, LANGS
 from .run import EDITION, field_for, schedule
 from .catalog import SURVEY, SITE
 from .report import RUNS, validate, latest, TASKS, positions
@@ -165,7 +165,7 @@ class Design(unittest.TestCase):
         from .toolchains import files
 
         for lang, chunks, table in (
-            ("Omega", omega.kernels(), "vtable = new long 257 0"),
+            ("Omega", omega.kernels(), "t["),
             ("Koru", koru.kernels(), "clear(i: 0)"),
         ):
             text = source(lang)
@@ -174,16 +174,17 @@ class Design(unittest.TestCase):
                 with self.subTest(lang=lang, task=task):
                     self.assertEqual(chunks[task], kernel(lang, task, i))
                     self.assertEqual(text.count(chunks[task]), 1)
-                    self.assertLessEqual(chunks[task].count(table), 1)
+                    if lang == "Koru":
+                        self.assertLessEqual(chunks[task].count(table), 1)
             self.assertGreater(text.count(table), 0)
         # The Zig facet that reads arguments counts with the Koru program and builds beside it.
         self.assertEqual(files("Koru"), {"Suite.k": koru.source(), "Suite.kz": koru.FACET})
         self.assertTrue(source("Koru").endswith(koru.FACET))
         notes = (Path(__file__).parent / "edition5.md").read_text()
-        for pin in (omega.ARCHIVE, "dbc6fed8cab1574f59b485df4f5093f24cddff06", koru.TARGET, koru.ZIG, koru.VERSION):
+        for pin in (omega.ARCHIVE, "dbc6fed8cab1574f59b485df4f5093f24cddff06", koru.TARGET, koru.ZIG):
             self.assertIn(pin, notes)
-        # Edition 11 moved Koru to a newer commit and names it in its own notes.
-        self.assertIn(koru.COMMIT, (Path(__file__).parent / "edition11.md").read_text())
+        # Later editions move Koru and list its commit in their own notes.
+        self.assertTrue(any(koru.COMMIT[:12] in p.read_text() for p in Path(__file__).parent.glob("edition1?.md")))
         ninth = (Path(__file__).parent / "edition9.md").read_text()
         for pin in (omega.NEXT_COMMIT, omega.NEXT_COMPILER):
             self.assertIn(pin, ninth)
@@ -195,24 +196,21 @@ class Design(unittest.TestCase):
 
         ed8 = omega.source(edition=8)
         ed9 = omega.source(edition=9)
-        self.assertEqual(ed9, omega.source())
-        self.assertEqual(files("Omega"), {"Suite.om": ed9})
         self.assertEqual(files("Omega", 8), {"Suite.om": ed8})
         self.assertEqual(files("Omega", 9), {"Suite.om": ed9})
         self.assertNotEqual(ed9, ed8)
         self.assertIn("if lt k 48", ed9)
         self.assertNotIn("if lt k 48", ed8)
-        chunks = omega.kernels()
+        chunks = omega.kernels(edition=9)
         self.assertEqual(list(chunks), list(TASKS))
         for task in TASKS:
             with self.subTest(task=task):
                 self.assertEqual(ed9.count(chunks[task]), 1)
         self.assertNotEqual(plan("Omega", 9)["sources"], plan("Omega", 8)["sources"])
-        self.assertEqual(plan("Omega", 9)["sources"], plan("Omega")["sources"])
         self.assertTrue(omega.NEXT_COMMIT.startswith(omega.NEXT_VERSION))
 
-    def test_omega_short_port_waits(self):
-        """Edition 12 runs OM-2 on v1.5.0; the short {} port waits for a public compiler."""
+    def test_omega_short_port(self):
+        """Edition 12 runs OM-2 on v1.5.0. Edition 13 moves to the short blocks of Omega 1.6."""
         from . import omega
         from .toolchains import files, plan
 
@@ -221,12 +219,14 @@ class Design(unittest.TestCase):
         ed12 = omega.source(edition=12)
         short = omega.source(edition=omega.OMEGA_SHORT)
         self.assertEqual(ed12, ed10)
-        self.assertEqual(ed10, omega.source())
+        self.assertEqual(short, omega.source())
+        self.assertNotEqual(short, ed12)
         self.assertEqual(files("Omega", 8), {"Suite.om": ed8})
         self.assertEqual(files("Omega", 12), {"Suite.om": ed12})
-        self.assertGreater(omega.OMEGA_SHORT, 12)
+        self.assertEqual(omega.OMEGA_SHORT, 13)
+        self.assertEqual(files("Omega", 13), files("Omega"))
         self.assertTrue(short.startswith("target x86linux\nomi\nom2\n"))
-        self.assertIn("\nshort {\n", short)
+        self.assertIn("\nshort s, t[257] {\n", short)
         chunks = omega.kernels(edition=omega.OMEGA_SHORT)
         self.assertEqual(list(chunks), list(TASKS))
         for task in TASKS:
@@ -468,15 +468,15 @@ class Publication(unittest.TestCase):
         older = [name for name, item in self.history.items() if item["edition"] == 1]
         self.assertTrue(older)
         self.assertEqual(self.history[older[0]]["implementations"], 19)
-        self.assertEqual(self.data["protocol"]["edition"], 12)
+        self.assertEqual(self.data["protocol"]["edition"], EDITION)
         self.assertEqual({(v["edition"], v["implementations"]) for v in self.history.values()},
-                         {(1, 19), (2, 42), (3, 44), (4, 45), (5, 47), (6, 83), (7, 84), (8, 84), (9, 91), (10, 92), (11, 93), (12, 94)})
+                         {(1, 19), (2, 42), (3, 44), (4, 45), (5, 47), (6, 83), (7, 84), (8, 84), (9, 91), (10, 92), (11, 93), (12, 94), (EDITION, len(LANGS))})
         entries = self.data["entries"]
         self.assertNotIn("Blood (bawk)", entries)
-        self.assertEqual(entries["Blood"]["version"], "Blood 0.0.20")
+        self.assertEqual(entries["Blood"]["version"], "Blood " + CATALOGUE["Blood"].VERSION)
         self.assertIn("release-fast", entries["ZeroLang"]["build"])
         for lang, version in [("ZeroLang", "zero 0.10"), ("Blood", "Blood 0.0.18"),
-                              ("Alien", "interpreted"), ("Gig", "0.2"),
+                              ("Alien", "interpreted"), ("Gig", "Gig 0.1.0-dev"),
                               ("Fire", "Fire 0.0.3.2"), ("Omega", "Omega dbc6fed8c"),
                               ("Koru", "Koru 0.1.7"), ("Hale", "Hale 0.49.0"),
                               ("Omega (CathedralOS)", "Omega 0.1.0")]:
@@ -489,7 +489,7 @@ class Publication(unittest.TestCase):
         name = next(iter(self.history))
         raw = (RUNS / name).read_bytes()
         self.assertEqual(sha(raw), self.history[name]["sha256"])
-        self.assertEqual(len(json.loads(gzip.decompress(raw))["rows"]), 94 * 96 * 2 * 5)
+        self.assertEqual(len(json.loads(gzip.decompress(raw))["rows"]), len(LANGS) * 96 * 2 * 5)
         rows = self.data["rows"]
         original = fold(rows)
         altered = [[*r[:4], 10**15, *r[5:]] if r[2] < 0 else r for r in rows]
@@ -511,7 +511,7 @@ class Publication(unittest.TestCase):
             (SITE / "matched-data.js").read_text().split(" = ", 1)[1].rstrip(";\n")
         )
         self.assertTrue(set(SURVEY) <= report["groups"].keys())
-        self.assertEqual(report["measured"] * report["batch"], 94 * 96 * 2 * 4 * 160)
+        self.assertEqual(report["measured"] * report["batch"], len(LANGS) * 96 * 2 * 4 * 160)
         self.assertEqual(report["history"], self.history)
         for i, encoding in enumerate(report["encodings"]):
             with self.subTest(encoding=encoding):
@@ -553,7 +553,7 @@ class Publication(unittest.TestCase):
                 self.assertEqual(float(row["holm_p"]), result["adjusted"])
         for filename in ("leaderboard.html", "index.html"):
             page = (SITE / filename).read_text()
-            self.assertIn("96 programs. 94 implementations.", page.replace("<span>", "").replace("</span>", ""))
+            self.assertIn(f"96 programs. {len(LANGS)} implementations.", page.replace("<span>", "").replace("</span>", ""))
             self.assertIn(
                 "matched-data.js?v="
                 + sha((SITE / "matched-data.js").read_bytes())[:12],

@@ -12,10 +12,10 @@ from .cases import NUMERIC, TASKS
 from .emit import body
 from .functional import indent, live, writes
 
-VERSION = "0.0.3.2"
+VERSION = "0.0.3.9"
 COMMIT = "8754f218b77ac4706177c506d9daa462ad2e96ff"
-COMPILER = "863b87503d9a0e4104d35eb2c7b7dc454b9aba759e3b6494fa554176fdb204a1"
-LINKER = "e96ba22f1ff0ebda21e2778d40a0e89159e9e08846e4bec51ee2080ec78a87d4"
+COMPILER = "afb16dbf013598213bb703e554d59da53a767df8141ffa696f29f9aff912d439"
+LINKER = "10122441b5a587f945b5c20ce6bfc97e939370d561125eb92b4c9749acc83866"
 OPS = {
     ast.Add: "+",
     ast.Sub: "-",

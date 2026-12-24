@@ -6,10 +6,13 @@ import os
 from pathlib import Path
 import subprocess
 
-ALIEN = "834abc8b3ba8996ec3da8119b355df96134fc99e"
-GIG = "2458ad01587616f734c2bf1a76d155566ec8c3ce"
-STAGE0 = "2cfb03f60e0ef51ffdf61b8bbbdb4605fb1b106a9b067b589ab0c4da15ca0e92"
-COMPILER = "368f5373f1538fa73c6c3f85c6b3e78ad7da96617d6a9306d4976997ecd90afa"
+ALIEN = "604a7f8cbd6a3381a7a79c58577f1aeb28316770"
+GIG = "7050cb561a91caf38fec17a1878c235f5458bf91"
+GIG_VERSION = "0.2.0"
+STAGE0 = "016e7c1101e487838bdee03cb565ed08173307e8bdfd47829afbeaa896efd88d"
+COMPILER = "80aa2ce62ab47941dc3ef6b113356e0eb45dc4f6543a89158a716dfad362b9c4"
+LABEL = f"Alien {ALIEN[:8]} (native O2)"
+GIG_LABEL = f"Gig {GIG_VERSION} ({GIG[:8]})"
 COMPILE = (
     '(write-file "alien.hex" (xa-chunks-to-hex-safe (cdr '
     '(xa-compile-air-m4b-elf-o2 (xa-obj-read-forms-loop (list "Suite.aln") nil)))))'
@@ -25,7 +28,7 @@ def required(env):
 def alien(folder):
     root = required("ALIEN_ROOT")
     vm = root / "tools/bootstrap/stage0_vm.c"
-    compiler = root / "src/xa_compiler_all.aln"
+    compiler = root / "build/xa_compiler_all.aln"
     for path, digest in ((vm, STAGE0), (compiler, COMPILER)):
         if sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"expected {path.name} from Alien {ALIEN}")
@@ -41,7 +44,7 @@ def alien(folder):
         raise ValueError("expected native Alien executable")
     (folder / "suite").write_bytes(elf)
     (folder / "suite").chmod(0o700)
-    return f"Alien {ALIEN[:8]} (native O2)"
+    return LABEL
 
 
 def gig(folder):
@@ -49,8 +52,8 @@ def gig(folder):
     binary = root / "zig-out/bin/gig"
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True)
     version = subprocess.check_output([binary, "version"], text=True).strip()
-    if head.strip() != GIG or version != "0.1.0-dev":
-        raise ValueError(f"expected Gig 0.1.0-dev from {GIG}")
+    if head.strip() != GIG or version != GIG_VERSION:
+        raise ValueError(f"expected Gig {GIG_VERSION} from {GIG}")
     subprocess.run(
         ["git", "diff", "--quiet", "HEAD", "--", "lib", "src", "build.zig"],
         cwd=root,
@@ -71,7 +74,7 @@ def gig(folder):
         check=True,
         timeout=300,
     )
-    return f"Gig {version} ({GIG[:8]})"
+    return GIG_LABEL
 
 
 def build(lang, folder):

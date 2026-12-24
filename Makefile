@@ -1,7 +1,7 @@
 PYTHON ?= python3
 export INDEX_ORIGIN ?= https://language-index.parkerhunt.me
 
-.PHONY: site check serve deploy new try
+.PHONY: site check serve deploy new try updates edition publish status schedule
 
 # Rebuild dist/ from the trial archives in data/.
 site:
@@ -27,3 +27,23 @@ new:
 TOOLS ?= /usr
 try:
 	$(PYTHON) -B tools/try.py $(NAME) --tools $(TOOLS) $(if $(ONLY),--only $(ONLY))
+
+# List languages with a newer release, changing nothing.
+updates:
+	$(PYTHON) -B tools/cycle.py updates
+
+# Install the newer releases, then build, time, score and check a new edition. About two and a half hours.
+edition:
+	$(PYTHON) -B tools/cycle.py run
+
+# Put the edition that make edition prepared on GitHub and both sites.
+publish:
+	$(PYTHON) -B tools/cycle.py publish
+
+# Show how far the current edition is.
+status:
+	$(PYTHON) -B tools/cycle.py status
+
+# Run make edition every Sunday at 03:00.
+schedule:
+	$(PYTHON) -B tools/cycle.py schedule

@@ -19,8 +19,7 @@ from .ports import CATALOGUE
 from .toolchains import files, plan, LANGS
 from .catalog import directory, SITE, utilities, historical
 from .pages import headline
-from . import fire, koru, omega
-from .functional_build import ALIEN, GIG
+from . import fire, functional_build, koru, omega
 from .run import EDITION, FROZEN_LAST, field_for, frozen, ENV, FIELDS, TASKS, BLOCKS, protocol, schedule
 
 RUNS = SITE / "matched-runs"
@@ -94,11 +93,11 @@ def validate(data):
 def current_versions(data, plans):
     """Versions the current code pins, for an edition collected after the freeze."""
     for lang, version in (
-        ("Gig", f"Gig 0.1.0-dev ({GIG[:8]})"),
-        ("Alien", f"Alien {ALIEN[:8]} (native O2)"),
+        ("Gig", functional_build.GIG_LABEL),
+        ("Alien", functional_build.LABEL),
         ("Fire", f"Fire {fire.VERSION} (native, system dialect)"),
-        ("Omega", f"Omega {omega.LATEST_VERSION} (native, OM-2)"),
-        ("Koru", f"Koru {koru.VERSION} ({koru.COMMIT[:9]}, Zig {koru.ZIG}, ReleaseFast)"),
+        ("Omega", omega.LABEL),
+        ("Koru", koru.LABEL),
     ):
         info = data["entries"][lang]
         require(info["version"] == version and info["tool"] == info["artifact"], lang)

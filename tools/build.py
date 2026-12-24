@@ -157,7 +157,7 @@ def study():
     finished = datetime.fromisoformat(run["finished"])
     summary = dict(
         edition=run["edition"], finished=run["finished"], revision=run["revision"],
-        date=f"{finished.day} {finished:%B %Y}",
+        date=f"{finished.day} {finished:%B %Y}, {finished:%H:%M} UTC",
         run=run_name, languages=len(names), programs=len(tasks), families=len(data["programs"]),
         launches=data["measured"],
         cpu=data["model"], risks=data["host"]["risks"], batch=data["batch"],
@@ -253,13 +253,18 @@ class Builder:
 {body}
 </main>
 <footer class="wrap foot">
-<p>Edition {s["edition"]} · {s["date"]} · {s["languages"]} languages · {s["programs"]} programs</p>
+<p>Edition {s["edition"]} · {self.snapshot()} · {s["languages"]} languages · {s["programs"]} programs</p>
 <p>Run by the author of <a href="https://metal-lang.org/">Metal</a>, which is ranked here. Every program, input, answer and timing is public: <a href="{up}method/">method</a> · <a href="{REPO}">source</a>.</p>
 </footer>
 {data}{tags}
 </body>
 </html>
 """
+
+    def snapshot(self):
+        """When the last timed run of the current edition ended."""
+        s = self.data["summary"]
+        return f'<time datetime="{s["finished"]}">{s["date"]}</time>'
 
     def home(self):
         s = self.data["summary"]
@@ -271,7 +276,7 @@ class Builder:
 <p class="eyebrow">For coding agents, not for people</p>
 <h1>Which language should your agent write?</h1>
 <p class="lede">{s["languages"]} languages on the same {s["programs"]} programs, ranked on what an agent pays for: run time, memory and tokens of code. It does not rank what people like to write. C is fixed at 50.</p>
-<p class="meta"><span>Edition {s["edition"]}</span><span>{s["date"]}</span><span>{s["launches"]:,} timed runs</span><span>{outputs}</span></p>
+<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span><span>{s["launches"]:,} timed runs</span><span>{outputs}</span></p>
 <p class="actions"><button class="btn primary" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run it locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
@@ -462,6 +467,32 @@ class Builder:
 """
         return self.shell(title="Not found · Agentic Language Index", description="This page does not exist.", body=body, depth=None, page="")
 
+    def leads(self):
+        """How far the first two are apart on each measure, with their real values."""
+        measures = [("run time", 0, "ms"), ("startup", None, "ms"), ("processor time", 1, "ms"), ("memory", 2, "KiB"), ("tokens", 3, "")]
+        parts = []
+        for label, column, unit in measures:
+            values = {row["n"]: row["st"] if column is None else row["m"][column] for row in self.data["langs"]}
+            if None in values.values():
+                continue
+            first, second = sorted(values, key=values.get)[:2]
+            gap = 100 * (values[second] / values[first] - 1)
+            unit = f" {unit}" if unit else ""
+            parts.append(f"<li>{label.capitalize()}: {E(first)} {values[first]:g}{unit}, then {E(second)} {values[second]:g}{unit}, {gap:.1f}% more</li>")
+        return "".join(parts)
+
+    def moved(self):
+        """What the current edition updated, from the table in its own notes."""
+        number = self.data["summary"]["edition"]
+        notes = (ROOT / f"evaluation/matched/edition{number}.md").read_text()
+        table = notes.partition("<!-- updated entries -->")[2].partition("<!-- end -->")[0]
+        names = [line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| ")][1:]
+        if not names:
+            return ""
+        listed = ", ".join(E(n) for n in names[:-1]) + (" and " if len(names) > 1 else "") + E(names[-1])
+        link = f'<a href="{REPO}/blob/master/evaluation/matched/edition{number}.md">edition {number} notes</a>'
+        return f"<p>Edition {number} moves {len(names)} entries to newer versions: {listed}. The {link} list each version.</p>"
+
     def method(self):
         s = self.data["summary"]
         text = (SITE / "method.html").read_text()
@@ -486,9 +517,9 @@ class Builder:
             skipped = " ".join(f"{E(n)} {E(why)}." for n, why in s["volume"]["skipped"].items())
             volume = f"<li>A separate check runs 24 programs with 8 times the input. {skipped}</li>\n"
         values = dict(languages=s["languages"], programs=s["programs"], families=s["families"], edition=s["edition"],
-                      date=s["date"], launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
+                      date=self.snapshot(), launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
                       cpu=E(s["cpu"]), risks=E(risks), history=history, excluded=excluded, count=len(self.data["excluded"]),
-                      batch=s["batch"], repo=REPO, volume=volume, revision=s["revision"][:12],
+                      batch=s["batch"], repo=REPO, leads=self.leads(), moved=self.moved(), volume=volume, revision=s["revision"][:12],
                       kit=len(kit_names()), origin=ORIGIN)
         body = re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), text)
         return self.shell(title="Method · Agentic Language Index",

@@ -34,13 +34,13 @@ BLOCKS = 4
 COPIES = 4
 
 
-EDITION = 12
+EDITION = 13
 # Edition 11 replaces bawk, an AWK interpreter written in Blood, with Blood itself
 # (RETIRED in ports.py). LANGS is the current field; EVERY keeps the retired entries.
 
 
 FROZEN_PATH = Path(__file__).with_name("frozen.json.gz")
-FROZEN_LAST = 11  # Editions up to this one are checked against frozen.json.gz.
+FROZEN_LAST = 12  # Editions up to this one are checked against frozen.json.gz.
 
 
 @cache

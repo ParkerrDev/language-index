@@ -260,7 +260,7 @@ ensures a fresh build. Neither selects a code generation optimization.
 
 The supported trees have integer variables and Boolean conditions. Invalid
 bindings and reads of undeclared names are rejected. ``VERSION``,
-``REVISION`` and ``DIGEST`` name the signed Sweat 1.2.1 release supporting
+``REVISION`` and ``DIGEST`` name the signed Sweat release supporting
 the emitted syntax and APIs.
 """
 from __future__ import annotations
@@ -276,7 +276,7 @@ from . import step
 
 NOTE = "Self-hosted zero-libc native compiler (`--release --strip`, static PIE). Checked 64-bit Int, zero unsafe."
 SOURCE, LICENSE, TOOL = "https://github.com/taserob/sweat-lang", "MIT", "bin/sweat"
-NAME, KEY, VERSION, REVISION, DIGEST = "Sweat", "sweat", "1.2.1", "b485babd01c5d4e8845468e2ea64622a4b1c0de3", "e426e5b19977209a94568b3ad646bd01224b283c4e18311e6f53f3f79f455930"
+NAME, KEY, VERSION, REVISION, DIGEST = "Sweat", "sweat", "1.2.2", "b034b6ff746cc78f57c42bd65b559d867b5b27e1", "b3d72f77f096bb172ddb8ea46b6a8c223fb87c78f6c1c5ba45532a913f299ea3"
 ARTIFACT, LAUNCH, RUN_ENV = "suite", ["./suite"], {}
 INT_MIN, INT_MAX = -(2**63), 2**63 - 1
 INT_MIN_LITERAL = 2**63

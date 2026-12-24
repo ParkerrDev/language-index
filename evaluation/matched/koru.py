@@ -14,8 +14,9 @@ from .emit import body
 from .functional import live, writes
 
 VERSION = "0.1.7"
-COMMIT = "a7af76aa7221faa3e75a69c7c7a5e650109574dc"
+COMMIT = "6fe6075a0278cb0573a0092a894bc94fdad9f00e"
 ZIG = "0.15.2"
+LABEL = f"Koru {VERSION} ({COMMIT[:9]}, Zig {ZIG}, ReleaseFast)"
 # Zig 0.15.2 cannot link this host's crt1.o, so the build names a glibc and keeps native CPU features.
 TARGET = "x86_64-linux-gnu.2.39"
 OPS = {
@@ -340,7 +341,7 @@ def build(folder):
         )
         shutil.copyfile(Path(work) / "a.out", Path(folder) / "suite")
     (Path(folder) / "suite").chmod(0o755)
-    return f"Koru {VERSION} ({COMMIT[:9]}, Zig {ZIG}, ReleaseFast)"
+    return LABEL
 
 
 if __name__ == "__main__":

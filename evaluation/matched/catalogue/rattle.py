@@ -254,10 +254,12 @@ def build(folder, tools):
     module = MODULE.format(rattle=rattle) + toolchain((rattle / "MODULE.bazel").read_text())
     (folder / "MODULE.bazel").write_text(module)
     (folder / ".bazelversion").write_text((rattle / ".bazelversion").read_text())
+    # Rattle's own lock names the hash of every module file, so files already in the cache need no network.
+    (folder / "MODULE.bazel.lock").write_bytes((rattle / "MODULE.bazel.lock").read_bytes())
     flags = [line for line in (rattle / ".bazelrc").read_text().splitlines() if line.startswith("build ")]
     (folder / ".bazelrc").write_text("\n".join(flags) + "\n")
     env = {"BAZELISK_HOME": str(tools / "bazelisk"), "PATH": f"{tools / 'bin'}:{os.environ['PATH']}"}
-    bazel = [tools / "bin/bazel", f"--output_user_root={tools / 'bazel-root'}"]
+    bazel = [tools / "bin/bazel", f"--output_user_root={tools / 'bazel-root'}", "--max_idle_secs=60"]
     # Archives already on disk are used before the network; each is still checked against its hash.
     cache = [f"--distdir={tools / 'distdir'}"] if (tools / "distdir").is_dir() else []
     # The first build also checks Rattle's logic and standard library.

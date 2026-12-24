@@ -11,3 +11,7 @@
 - A language's links, licence, logo and colour live in `meta/languages.json`.
   The one-line program descriptions live in `meta/programs.json`.
 - Green marks a win only. Values stay neutral.
+- A new edition comes from `make edition`, not from copied scripts. How each language is
+  found, installed and held back is one line in `evaluation/matched/upstream.json`. Add that
+  line together with a new port.
+- The harness is developed in the Metal repository and copied here. `make edition` does it.

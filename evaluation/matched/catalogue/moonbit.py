@@ -18,17 +18,14 @@ from . import step
 NAME = "MoonBit"
 KEY = "moonbit"
 NOTE = "Native release build. The default wasm-gc target needs a host runtime, so the native backend makes the standalone executable."
-VERSION = "moonc 1.0.0-rc2+ca74ebe6d, moon 0.1.20261207"
+VERSION = "moonc 1.0.0-rc3+59b6157b9, moon 0.1.20261218"
 SOURCE = "https://cli.moonbitlang.com/binaries/latest/moonbit-linux-x86_64.tar.gz"
 # Prebuilt release: no full commit is published, so the short builds and the archive digest stand in.
-REVISION = (
-    "moonc v1.0.0-rc2+ca74ebe6d, moon 454d7df, archive sha256 "
-    "bfc70b6806cc3f4bee8a15ef5ead4b74f152982801168cee663de4cc77d2d4ca"
-)
+REVISION = "moonc v1.0.0-rc3+59b6157b9, moon 6ec65ea, archive sha256 578dae6dfa7abb5d2a3e7c5072457daeacfeb0ae025623a987a576d43cc10e74"
 # The core library is Apache-2.0; the prebuilt moon and moonc ship without a license file.
 LICENSE = "NOASSERTION"
 TOOL = "moon/bin/moon"
-DIGEST = "82b2248c851c1ed56862c022da0c73a6addd11b1c5738552574ad759baf12164"
+DIGEST = "a6c5692bd2f3103b82d9c17acb0476eff77e446920839eff66f0a6b6151d939b"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

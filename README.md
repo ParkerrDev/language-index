@@ -64,6 +64,22 @@ make serve   # open it at http://127.0.0.1:8000
 
 It needs Python 3.11 or later and nothing else.
 
+## Measure a new edition
+
+This runs on the maintainer's machine, which keeps every compiler.
+
+```sh
+make updates   # list languages with a newer release
+make edition   # install them, then build, time, score and check everything
+make publish   # put the result on GitHub and the site
+make schedule  # run make edition every Sunday at 03:00
+```
+
+`make edition` takes about two and a half hours and continues where it stopped.
+New compilers are installed and built in a sandbox without the home folder. A
+release that fails any of the 18,580 answers is held back, with the reason in
+[upstream.json](evaluation/matched/upstream.json).
+
 ## Layout
 
 | Path | What it holds |
@@ -73,7 +89,7 @@ It needs Python 3.11 or later and nothing else.
 | `evaluation/` | The harness: program definitions, one port per language, scoring |
 | `meta/` | Links, licences and logos for each language, and a line about each program |
 | `site/` | The pages, styles and scripts |
-| `tools/` | `build.py` writes the site, `check.py` checks it, `new.py` and `try.py` start and test a port |
+| `tools/` | `build.py` writes the site, `check.py` checks it, `new.py` and `try.py` start and test a port, `cycle.py` measures a new edition |
 
 ## Fairness
 

@@ -32,12 +32,12 @@ from . import step
 NAME = "Clank"
 KEY = "clank"
 NOTE = "Bytecode for a Go VM, compiled at every launch. Loops become tail calls, and each table write copies the 257-entry list."
-VERSION = "dev+cb913c1"
+VERSION = "dev+8f31b35"
 SOURCE = "https://github.com/dalurness/clank"
-REVISION = "cb913c1f74a4ee695084336e0876def82c8e84c8"
+REVISION = "8f31b35b5cc02f553f7dc5ee538dadbf26c4f275"
 LICENSE = "MIT"
 TOOL = "clank"
-DIGEST = "aa00a312cf63f4a4a29b224f1f4637f59a3e095172bbb17b1eac46418ba978e3"
+DIGEST = "ff37fab9f1d0b496b8be933ff536574629085346e9b5e595dc29c4edda67203b"
 ARTIFACT = "suite.clk"
 LAUNCH = ["{tools}/clank", "run", "suite.clk", "--"]
 RUN_ENV = {}
@@ -91,35 +91,41 @@ class Match:
         self.subject, self.arms = subject, arms
 
 
-def layout(node, indent):
-    """The text `clank fmt` gives node at this indent (internal/formatter)."""
+def layout(node, indent, line=None):
+    """The text `clank fmt` gives node at this indent (internal/formatter).
+
+    line is the indent of the line the node starts on. A brace closes there,
+    while an else goes to the node's own indent."""
+    line = indent if line is None else line
     pad = " " * indent
     if isinstance(node, Text):
         return pad + node.text
     if isinstance(node, Let):
-        return f"{pad}let {node.target} = {at(node.value, indent + 2)}"
+        return f"{pad}let {node.target} = {at(node.value, indent + 2, indent)}"
     if isinstance(node, Chain):
         return "\n".join(layout(n, indent) for n in [*node.lets, node.value])
     if isinstance(node, Block):
-        inner = [layout(n, indent + 2) for n in [*node.lets, node.value]]
-        return "\n".join([pad + "{", *inner, pad + "}"])
+        inner = [layout(n, line + 2) for n in [*node.lets, node.value]]
+        return "\n".join([pad + "{", *inner, " " * line + "}"])
     if isinstance(node, If):
-        head = f"{pad}if {node.test} then {layout(node.yes, 0)}"
+        deeper = line + 2 if isinstance(node.yes, If) else indent
+        head = f"{pad}if {node.test} then {at(node.yes, deeper, line)}"
+        no = at(node.no, indent, indent)
         if isinstance(node.no, If):
-            return f"{head}\n{pad}else {layout(node.no, 0)}"
-        no = layout(node.no, 0)
-        line = f"{head} else {no}"
-        if len(line) <= WIDTH and "\n" not in line:
-            return line
+            return f"{head}\n{pad}else {no}"
+        whole = f"{head} else {no}"
+        if len(whole) <= WIDTH and "\n" not in whole:
+            return whole
         return f"{head}\n{pad}else {no}"
     width = max(len(p) for p, _ in node.arms)
-    arms = [f"{pad}  {p.ljust(width)} => {layout(b, 0)}" for p, b in node.arms]
-    return "\n".join([f"{pad}match {node.subject} {{", *arms, pad + "}"])
+    arms = [f"{' ' * (line + 2)}{p.ljust(width)} => {at(b, line + 4, line + 2)}" for p, b in node.arms]
+    return "\n".join([f"{pad}match {node.subject} {{", *arms, " " * line + "}"])
 
 
-def at(node, indent):
+def at(node, indent, line):
+    """A node that follows other text on its first line."""
     inline = layout(node, 0)
-    return inline if "\n" not in inline else layout(node, indent).lstrip(" ")
+    return inline if "\n" not in inline else layout(node, indent, line).lstrip(" ")
 
 
 def braced(lets, value):
@@ -149,15 +155,15 @@ def returns(node):
     return any(isinstance(n, ast.Return) for n in ast.walk(node))
 
 
-def signature(params, result):
+def signature(name, params, result):
     line = f"({', '.join(params)}) -> <> {result}"
-    if len(line) <= WIDTH:
+    if len(f"{name} : {line} =") <= WIDTH:
         return line
     return "(\n" + ",\n".join("  " + p for p in params) + f"\n) -> <> {result}"
 
 
 def definition(name, params, result, node):
-    head = f"{name} : {signature(params, result)} ="
+    head = f"{name} : {signature(name, params, result)} ="
     return head + "\n" + layout(node, 2)
 
 

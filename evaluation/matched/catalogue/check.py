@@ -8,6 +8,7 @@ stay empty. The environment is stricter than collection: only the collector's
 fixed variables and the module's RUN_ENV, so hidden dependencies show up here.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from importlib import import_module
 from pathlib import Path
 import shutil
@@ -79,6 +80,21 @@ def batches(extra):
             yield i, task, list(more), expected, 180
 
 
+def results(cmd, env, folder, extra, only=None, channel="argv", jobs=6):
+    """Inputs, seconds and problem of every launch, a few at a time but in task order."""
+
+    def one(batch):
+        i, task, inputs, want, timeout = batch
+        try:
+            proc, took = launch(cmd, env, folder, i, inputs, timeout, channel)
+        except subprocess.TimeoutExpired:
+            return inputs, (timeout, task), f"FAIL q{i} {task} timed out after {timeout}s"
+        return inputs, (took, task), compare(task, i, inputs, want, proc)
+
+    with ThreadPoolExecutor(jobs) as pool:
+        yield from pool.map(one, [b for b in batches(extra) if not only or b[1] == only])
+
+
 def shape(module):
     kernels = module.kernels()
     if list(kernels) != list(TASKS):
@@ -105,20 +121,11 @@ def main():
     print(f"built in {time.monotonic() - began:.1f}s: {' '.join(cmd)}", flush=True)
     bad = total = 0
     slowest = (0.0, "")
-    for i, task, inputs, want, timeout in batches(extra):
-        if only and task != only:
-            continue
-        try:
-            proc, took = launch(cmd, env, folder, i, inputs, timeout, getattr(module, "INPUT", "argv"))
-        except subprocess.TimeoutExpired:
-            print(f"FAIL q{i} {task} timed out after {timeout}s", flush=True)
-            bad += 1
-            continue
-        slowest = max(slowest, (took, task))
+    for inputs, took, problem in results(cmd, env, folder, extra, only, getattr(module, "INPUT", "argv")):
+        slowest = max(slowest, took)
         total += len(inputs)
-        problem = compare(task, i, inputs, want, proc)
+        bad += problem is not None
         if problem:
-            bad += 1
             print(problem, flush=True)
     print(f"{bad} failing launches, {total} answers checked, slowest launch {slowest[0]:.2f}s ({slowest[1]})")
     sys.exit(1 if bad else 0)
