@@ -226,7 +226,7 @@ class Design(unittest.TestCase):
         self.assertEqual(files("Omega", 12), {"Suite.om": ed12})
         self.assertGreater(omega.OMEGA_SHORT, 12)
         self.assertTrue(short.startswith("target x86linux\nomi\nom2\n"))
-        self.assertIn("\nshort {\n", short)
+        self.assertIn("\nshort s, t[257] {\n", short)
         chunks = omega.kernels(edition=omega.OMEGA_SHORT)
         self.assertEqual(list(chunks), list(TASKS))
         for task in TASKS:
