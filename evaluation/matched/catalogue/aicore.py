@@ -20,10 +20,10 @@ KEY = "aicore"
 NOTE = "Native release build through LLVM. Its && and || evaluate both sides, so 27 conditions that could fault become if expressions. Int traps on overflow."
 VERSION = "0.1.0"
 SOURCE = "https://github.com/keaz/aicore"
-REVISION = "fe402f44bd1ea27e20db94e2dc8a81c09c3e4b49"
+REVISION = "5fa1e05955dcb9f3818e3a68d794a416171b3750"
 LICENSE = "MIT OR Apache-2.0"
 TOOL = "aic"
-DIGEST = "9ad4cf2b57a81286ef815191af98bc9aedd4c6899eb87df6d0485b08f949cdb6"
+DIGEST = "af381de6ae3b5610752e768f577e2b605daabb3a8e82594893327124056c442f"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
@@ -266,6 +266,7 @@ def files():
 
 
 def build(folder, tools):
-    """Release build: aic picks O2 and links the runtime with clang."""
-    step([tools / TOOL, "build", "suite.aic", "--release", "-o", "suite"], cwd=folder)
+    """Release build: aic picks O2 and links the runtime with clang. The library lies beside aic."""
+    env = {"AIC_STD_ROOT": str(tools / "std")}
+    step([tools / TOOL, "build", "suite.aic", "--release", "-o", "suite"], cwd=folder, env=env)
     return ["suite"]

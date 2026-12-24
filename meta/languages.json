@@ -592,5 +592,53 @@
   "license": "None stated",
   "logo": "ultra.svg",
   "color": "#ffad38"
+ },
+ "Dewdrop": {
+  "impl": "Dewdrop",
+  "site": "https://dewdrop.sh/",
+  "source": "https://github.com/dewdrop-org/dewdrop",
+  "license": "MITNC-1.0",
+  "logo": "dewdrop.svg",
+  "color": "#1b6f9c"
+ },
+ "HolyC": {
+  "impl": "hcc",
+  "site": "https://holyc-lang.com/",
+  "source": "https://github.com/Jamesbarford/holyc-lang",
+  "license": "BSD-2-Clause",
+  "logo": "holyc.png",
+  "color": "#c8952f"
+ },
+ "Mojo": {
+  "impl": "Mojo",
+  "site": "https://mojolang.org/",
+  "source": "https://github.com/modular/modular",
+  "license": "MAX Platform license",
+  "logo": "mojo.ico",
+  "color": "#ff4c1f"
+ },
+ "Odin": {
+  "impl": "odin",
+  "site": "https://odin-lang.org/",
+  "source": "https://github.com/odin-lang/Odin",
+  "license": "Zlib",
+  "logo": "odin.png",
+  "color": "#1e94f0"
+ },
+ "Foundation": {
+  "impl": "Foundation",
+  "site": "https://github.com/mirkobrombin/foundation-lang",
+  "source": "https://github.com/mirkobrombin/foundation-lang",
+  "license": "MIT or Apache-2.0",
+  "logo": "foundation.svg",
+  "color": "#8a93a6"
+ },
+ "Zed": {
+  "impl": "Zed",
+  "site": "https://github.com/ZedPL",
+  "source": "https://github.com/ZedPL/zedc",
+  "license": "MIT",
+  "logo": "zed.png",
+  "color": null
  }
 }

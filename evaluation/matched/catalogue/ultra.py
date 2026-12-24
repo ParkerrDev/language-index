@@ -1,19 +1,22 @@
 """Ultra: the shared trees as one UltraLang file, compiled to native code by `ultrac build --native`.
 
-UltraLang (`.ultra`) is a line-based language in which every `io` function works on `i64` values.
-A block opens with `if` or `while` and closes with `end`, and a call is its name followed by its
-arguments. The kernels are `io` functions, statement for statement: a plain `vx = 0` at a name's
-first binding and at every later store, `+=`, `-=` and `*=` (there is no `/=` or `%=`), and the last
-line as the function's value. The table is `array i64 257`, which starts zeroed. A string is a `bytes` buffer: `vs[vi]`
-is the byte as an integer and `bytes_len vs` its length. All six comparisons share one level of
+UltraLang (`.ultra`) is a line-based language in which every `fn` function works on `i64` values
+and declares its capabilities with a trailing `effects(...)` clause (`pure`, `read`, `write`,
+`alloc`, `io`, `trap`). A block opens with `if` or `while` and closes with `end`, and a call is
+its name followed by its arguments. The kernels are `fn` functions, statement for statement: a
+plain `vx = 0` at a name's first binding and at every later store, compound assignment (`+=`,
+`-=`, `*=`, `/=`, `%=`), unary `-` on any expression, and the last line as the function's value.
+The table is `array i64 257`, which starts zeroed. A string is a `bytes` buffer: `vs[vi]` is the
+byte as an integer and `bytes_len vs` its length. All six comparisons share one level of
 precedence; the rest bind as in C, so parentheses appear only where that would regroup the tree.
-A minus sign is written on literals only, so negating a variable is `neg vx`.
 
-`/` and `%` truncate as in C, and dividing by zero gives 0. `+`, `-` and `*` wrap. An index out of
-range reads 0.
-`ultrac build --native` is the project's self-hosted compiler: it writes a static executable with no
-libc, assembler or linker. The driver copies each argument into a `bytes` buffer, because `arg_ptr` is a bare
-address, parses numbers with the builtin `parse_i64`, and prints with `println`.
+`/` and `%` truncate as in C, and dividing by zero gives 0. Division or remainder by a non-zero
+constant does not require `effects(trap)`, so numeric kernels without a table or dynamic divisor
+declare `effects(pure)`. `+`, `-` and `*` wrap. An index out of range reads 0.
+`ultrac build --native` is the project's self-hosted compiler: it writes a static executable with
+no libc, assembler or linker. The driver copies each argument into a `bytes` buffer, because
+`arg_ptr` is a bare address, parses numbers with the builtin `parse_i64`, and prints with
+`println`.
 """
 
 import ast
@@ -28,12 +31,12 @@ NOTE = (
     "UltraLang compiled to a static executable by its self-hosted compiler, ultrac --native. "
     "Signed overflow wraps and an index out of range reads 0."
 )
-VERSION = "0.83.0"
-SOURCE = "https://github.com/leostera/ultralang/releases/tag/v0.83.0"
-REVISION = "53fae9faa2dcff69c7b78df326841ebe537624a0"
-LICENSE = "NOASSERTION"
+VERSION = "0.87.0"
+SOURCE = "https://github.com/leostera/ultralang/releases/tag/v0.87.0"
+REVISION = "572fbf4b260f1cdef2cba7b9c5f79d82c859c747"
+LICENSE = "MIT"
 TOOL = "bin/ultrac"
-DIGEST = "9ca8a02eb040202811ccba2cbb112cee3261f823265a2fc129e5600a5120b87b"
+DIGEST = "04eff40ebd0ed78947acd734adbd7733e7bf3db0ca022560aef3dd48c1272a1f"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
@@ -41,9 +44,37 @@ RUN_ENV = {}
 INDENT = "  "
 
 
+def _is_nonzero_int_const(node):
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.UAdd | ast.USub):
+        return _is_nonzero_int_const(node.operand)
+    return isinstance(node, ast.Constant) and isinstance(node.value, int) and not isinstance(node.value, bool) and node.value != 0
+
+
 class Kernel(goose.Kernel):
     def put(self, depth, line):
         self.lines.append(INDENT * depth + line.removesuffix(";"))
+
+    def effects(self):
+        uses_table = False
+        has_dyn_divmod = False
+        for node in ast.walk(ast.Module(self.nodes, [])):
+            if isinstance(node, ast.Name) and node.id == "table":
+                uses_table = True
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.FloorDiv | ast.Mod):
+                if not _is_nonzero_int_const(node.right):
+                    has_dyn_divmod = True
+            elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.FloorDiv | ast.Mod):
+                if not _is_nonzero_int_const(node.value):
+                    has_dyn_divmod = True
+        effs = []
+        if not self.numeric or uses_table:
+            effs.append("read")
+        if uses_table:
+            effs.append("write")
+            effs.append("alloc")
+        if has_dyn_divmod:
+            effs.append("trap")
+        return f"effects({', '.join(effs)})" if effs else "effects(pure)"
 
     def expr(self, node):
         if isinstance(node, ast.Call) and ast.unparse(node) == "len(s)":
@@ -51,8 +82,6 @@ class Kernel(goose.Kernel):
         if isinstance(node, ast.Subscript):
             name = "vs" if node.value.id == "s" else "vtable"
             return f"{name}[{self.expr(node.slice)}]"
-        if isinstance(node, ast.UnaryOp) and not isinstance(node.operand, ast.Constant):
-            return f"neg {self.operand(node.operand, goose.ATOM, False)}"
         if isinstance(node, ast.Compare):
             parts = [node.left, *node.comparators]
             if any(isinstance(part, ast.Compare) for part in parts):
@@ -82,16 +111,14 @@ class Kernel(goose.Kernel):
                 self.put(depth, f"if {self.expr(node.test)}")
                 self.block(depth + 1, node.body)
                 self.tail(depth, node.orelse)
-            elif isinstance(node, ast.AugAssign) and isinstance(node.op, ast.FloorDiv | ast.Mod):
-                value = ast.BinOp(node.target, node.op, node.value)
-                self.assign(depth, node.target, self.expr(value))
             elif ast.unparse(node) == "table = [0] * 257":
                 self.put(depth, "vtable = array i64 257")
             else:
                 super().block(depth, [node])
 
     def render(self, index):
-        self.put(0, f"io q{index} ({'vn' if self.numeric else 'vs:bytes'})")
+        param = "vn" if self.numeric else "vs:bytes"
+        self.put(0, f"fn q{index} ({param}) -> i64 {self.effects()}")
         *nodes, last = self.nodes
         if not isinstance(last, ast.Return):
             raise ValueError(ast.dump(last))
@@ -111,14 +138,14 @@ def driver():
         arg = "(parse_i64 (bytes_ptr a) (bytes_len a))" if task in NUMERIC else "a"
         arms.append(f"    {i} => return q{i} {arg}")
     lines = "\n".join(arms)
-    return f"""io run (k, a:bytes)
+    return f"""fn run (k, a:bytes) -> i64 effects(read, write, alloc, trap)
   match k
 {lines}
     _ => return 0
   end
   0
 
-io main ()
+fn main () -> i64 effects(read, write, alloc, io, trap)
   k = parse_i64 (arg_ptr 0) (arg_len 0)
   n = arg_count
   a = bytes_new 64

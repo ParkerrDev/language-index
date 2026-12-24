@@ -41,7 +41,9 @@ JOBS = 8
 
 
 def numbers(text):
-    return tuple(int(n) for n in re.findall(r"\d+", text))
+    """The numbers of a version in order. A letter right after the last one, as in 2026-12a, counts too."""
+    letter = re.search(r"\d([a-z])$", text)
+    return tuple(int(n) for n in re.findall(r"\d+", text)) + ((ord(letter[1]),) if letter else ())
 
 
 @cache
@@ -134,7 +136,7 @@ def asset(name, rule, version, tag):
     if "from" in rule:
         repo, at = rule["from"][0], rule["from"][1].format(v=version)
     found = release(repo, at)
-    wanted = rule["asset"].format(v=version)
+    wanted = rule["asset"].format(v=version, tag=tag)
     return next((a for a in (found or {}).get("assets", []) if a["name"] == wanted), None)
 
 
@@ -172,7 +174,7 @@ def look(name):
     if name in NATIVE:
         old = next((v for v, (_, at) in versions.items() if at == rev), old)
         out.update(old=old, new=old)
-    have = numbers(re.search(r"\d+(?:\.\d+)*", old)[0]) if versions and not (rev or "").startswith(old) else ()
+    have = numbers(re.search(r"\d+(?:[.-]\d+)*(?:[a-z]$)?", old)[0]) if versions and not (rev or "").startswith(old) else ()
     for version in sorted(versions, key=numbers, reverse=True):
         tag, at = versions[version]
         if numbers(version)[:max(len(have), 3)] <= have:
@@ -452,7 +454,8 @@ class WrongAnswer(RuntimeError):
 
 
 def test(name, root, work, log):
-    """Build the port and check all 18,580 answers, inside the sandbox."""
+    """Build the port and check all 18,580 answers, inside the sandbox and without the clone."""
+    shutil.rmtree(work / "clone", ignore_errors=True)
     build = root.parent / "build"
     build.mkdir(exist_ok=True)
     if name in NATIVE:

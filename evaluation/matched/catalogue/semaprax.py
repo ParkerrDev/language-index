@@ -43,12 +43,12 @@ from . import step
 NAME = "SEMAPRAX"
 KEY = "semaprax"
 NOTE = "Compiles to C11. Reads its inputs on stdin, because native commands take at most 16 arguments."
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 SOURCE = "https://github.com/wavect/semaprax"
-REVISION = "46d94de76cd9e620928bf7e3b2fe34f26f52978b"
+REVISION = "f3578ff6d242dcee7cb2902ab7b541a0e2eeff9f"
 LICENSE = "Apache-2.0"
 TOOL = "semaprax"
-DIGEST = "c303ef075ff2397440fc2d787cfa9820194b113488e8999e3890af8674f1f03e"
+DIGEST = "9a8fdda4ef9272b677fbd6398afbf29bcc142af06050720415ca69fc28cf7d60"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

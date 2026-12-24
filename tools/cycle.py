@@ -187,6 +187,9 @@ def mirror():
     for source, target in (("runs", "runs"), ("startup", "startup"), ("checks", "checks")):
         for file in (METAL / f"docs/matched-{source}").glob("*.json.gz"):
             shutil.copy2(file, INDEX / "data" / target)
+    readme = INDEX / "README.md"
+    size = output(PYTHON, "-B", "-c", "from evaluation.matched.run import LANGS; print(len(LANGS))")
+    readme.write_text(re.sub(r"^\d+ programming languages", f"{size} programming languages", readme.read_text(), flags=re.M))
     for kit in ("bench-kit.zip", "bench-linux.zip"):
         shutil.copy2(METAL / "docs" / kit, INDEX / "kit")
     sh("index-check", "make", "check", f"PYTHON={PYTHON}", cwd=INDEX)

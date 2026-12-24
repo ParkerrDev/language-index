@@ -1,7 +1,7 @@
 """Take the matched study from one published edition to the next.
 
 python3 -m evaluation.matched.edition open              freeze the measured edition and start the next
-python3 -m evaluation.matched.edition notes             refresh the table of updated entries
+python3 -m evaluation.matched.edition notes             refresh the table of updated entries and the counts
 python3 -m evaluation.matched.edition build ROOT        build and check every entry, in the sandbox
 python3 -m evaluation.matched.edition collect ROOT CPU  time everything, about two hours
 
@@ -103,6 +103,27 @@ def updates():
             yield name, before[name].removeprefix(name + " "), new.removeprefix(name + " "), rev
 
 
+def counts():
+    """Bring every number in README.md that follows from the size of the field up to date."""
+    n = len(run.LANGS)
+    pairs, launches = n * (n - 1) // 2, n * 96 * 2 * 4
+    path = HERE / "README.md"
+    text = path.read_text()
+    for phrase, *values in (
+        ("run all # with this command", n),
+        ("Each of the # implementations", n),
+        ("compares all # unordered pairs", pairs),
+        ("The study has # timed launches and # checked", launches, launches * 160),
+        ("across the # elapsed comparisons", n - 1),
+        ("including all # ranks, # decisions, sign counts and # numerical estimates", n, n - 1, 9 * (n - 1)),
+        ("checks all # exploratory pairs", pairs),
+    ):
+        text, found = re.subn(phrase.replace("#", r"[\d,]*\d"), re.sub("#", "{:,}", phrase).format(*values), text)
+        if found != 1:
+            raise SystemExit(f"README.md has {found} places for: {phrase}")
+    path.write_text(text)
+
+
 def notes():
     path = HERE / f"edition{run.EDITION}.md"
     text = path.read_text()
@@ -112,6 +133,7 @@ def notes():
     head, rest = text.split(START, 1)
     tail = rest.split(END, 1)[1]
     path.write_text(head + START + "\n" + "\n".join(rows) + "\n" + END + tail)
+    counts()
     print(len(rows) - 2, "updated entries")
 
 

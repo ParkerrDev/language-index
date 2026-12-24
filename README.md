@@ -2,7 +2,7 @@
 
 # Agentic Language Index
 
-94 programming languages, ranked for coding agents on the same 96 programs.
+100 programming languages, ranked for coding agents on the same 96 programs.
 
 **[language-index.parkerhunt.me](https://language-index.parkerhunt.me/)**
 

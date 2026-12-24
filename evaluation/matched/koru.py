@@ -14,7 +14,7 @@ from .emit import body
 from .functional import live, writes
 
 VERSION = "0.1.7"
-COMMIT = "6fe6075a0278cb0573a0092a894bc94fdad9f00e"
+COMMIT = "1837aafffcc5230f8362ce2cdf21ca7bdd4b7a23"
 ZIG = "0.15.2"
 LABEL = f"Koru {VERSION} ({COMMIT[:9]}, Zig {ZIG}, ReleaseFast)"
 # Zig 0.15.2 cannot link this host's crt1.o, so the build names a glibc and keeps native CPU features.
