@@ -61,12 +61,12 @@ NEXT_VERSION = "4c2401362"
 NEXT_COMMIT = "4c2401362d56e58aaadd6ec9e7e11595bb326adb"
 NEXT_COMPILER = "8c1be04509e56faf54863b5a6c2f2663c5ad8dfce3b0b91f9682349a877a30f8"
 OMEGA_UPDATE = 9
-SHORT_VERSION = "b6b7135c7"
-SHORT_COMMIT = "b6b7135c785a21ba6e7479c829b516081b4aef74"
-SHORT_COMPILER = "a3af1fb6656b6653a81adce457d509b43318770600c21bb42accc6d5e12e67a4"
-SHORT_RELEASE = "1.6.0"
+SHORT_VERSION = "72a487132"
+SHORT_COMMIT = "72a487132fe32aaabc61c0203fd7c570b2b675ee"
+SHORT_COMPILER = "c2db71f522477acf74676f40faa5de0cbe5685d1ae04f320242001545368445b"
+SHORT_RELEASE = "1.7.1"
 LABEL = f"Omega {SHORT_RELEASE} ({SHORT_VERSION}, native)"
-# Edition 13 compiles with the public Omega 1.6.0 release (tag v1.6.0).
+# Edition 13+ compiles short s, t[257] blocks; pins target the public Omega 1.7.1 release (tag v1.7.1).
 OMEGA_SHORT = 13
 # Edition 12 runs the OM-2 source on the newest public compiler, release v1.5.0.
 LATEST_VERSION = "79dcf3b54"
