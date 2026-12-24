@@ -1,7 +1,7 @@
-"""Sweat 1.2.1 adapter for Language Index: shared trees as one-line kernels.
+"""Sweat 1.2.3 adapter for Language Index: shared trees as one-line kernels.
 
 The generated source requires the 1.2.0 formatter. Release pins name the
-signed 1.2.1 toolchain. The 1.1.5 submission and its pinned source are
+signed 1.2.3 toolchain. The 1.1.5 submission and its pinned source are
 maintained separately in the upstream catalogue.
 
 Attribution: the 96 shared tree programs and catalogue harness come from
@@ -276,7 +276,7 @@ from . import step
 
 NOTE = "Self-hosted zero-libc native compiler (`--release --strip`, static PIE). Checked 64-bit Int, zero unsafe."
 SOURCE, LICENSE, TOOL = "https://github.com/taserob/sweat-lang", "MIT", "bin/sweat"
-NAME, KEY, VERSION, REVISION, DIGEST = "Sweat", "sweat", "1.2.2", "b034b6ff746cc78f57c42bd65b559d867b5b27e1", "b3d72f77f096bb172ddb8ea46b6a8c223fb87c78f6c1c5ba45532a913f299ea3"
+NAME, KEY, VERSION, REVISION, DIGEST = "Sweat", "sweat", "1.2.3", "49dd15cb9c7d27fed868135edc86217a31d2b8a8", "4f789441ae00d497da1cdca987493f7dcf24ee90e0058d7181ceaefbc71e7dbd"
 ARTIFACT, LAUNCH, RUN_ENV = "suite", ["./suite"], {}
 INT_MIN, INT_MAX = -(2**63), 2**63 - 1
 INT_MIN_LITERAL = 2**63
