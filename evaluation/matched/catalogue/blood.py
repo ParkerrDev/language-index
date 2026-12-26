@@ -30,12 +30,12 @@ NOTE = (
     "Native Blood from blood build, a release build. Integer overflow and a bad index trap, "
     "the defaults that release builds keep."
 )
-VERSION = "0.0.23"
-SOURCE = "https://github.com/anomalyco/blood/releases/tag/v0.0.23"
-REVISION = "f3fc22cb0beab5bef698feaf274a7d472deb61af"
+VERSION = "0.0.24"
+SOURCE = "https://github.com/anomalyco/blood/releases/tag/v0.0.24"
+REVISION = "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a"
 LICENSE = "MIT"
 TOOL = "blood"
-DIGEST = "94a976eface5c6d2aa6e47ecc67791e0efbd041c6cc01b56c430428855e3d654"
+DIGEST = "d3a0e24a5fc91c127fc4adf8ea4be7aa233795ffec217e6ed886522de62c35c9"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

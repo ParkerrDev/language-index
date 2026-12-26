@@ -43,12 +43,12 @@ from . import step
 NAME = "Quod"
 KEY = "quod"
 NOTE = "Generates Rust and builds it with cargo. Quod cannot prove most kernels, so it uses its documented runtime-checks route, which turns unproved contracts into checks."
-VERSION = "1.7.0"
+VERSION = "1.9.0"
 SOURCE = "https://github.com/quod-lang/quodlang"
-REVISION = "d0c90b4e174964358e4dc9c304e29dce2f230104"
+REVISION = "667f0fcb9c906de8a22387a159b35c0cf475e649"
 LICENSE = "Apache-2.0"
-TOOL = "quod-1.7.0-linux-x64/quod"
-DIGEST = "9ec13df8641044bf59268d98a414aded9354139691c7fe29c696acb71c7a8965"
+TOOL = "quod-1.9.0-linux-x64/quod"
+DIGEST = "55b1ccea72baed2876e0d68f28bdebd065c96021a7a2daf1ec6e63ddb4effa98"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

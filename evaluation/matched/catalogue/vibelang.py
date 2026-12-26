@@ -26,9 +26,9 @@ NOTE = (
     "TypeScript compiled by VibeLang with no syntax plugins selected, then run by Node. "
     "The source is the TypeScript entry's, so only the compiler differs."
 )
-VERSION = "46419878"
+VERSION = "96eeaf6c"
 SOURCE = "https://github.com/smithersai/vibelang"
-REVISION = "464198786b445a8cdcf8e8398765380a6b69c2cf"
+REVISION = "96eeaf6c5ff1b84e5fe6a09dd9265b9289528a92"
 LICENSE = "Apache-2.0"
 TOOL = "compiler/bin/vibelang"
 DIGEST = "21fe22d2c9c428fb0999b1021190a30801ff6eef74f597de7cb343f1ae379d9a"

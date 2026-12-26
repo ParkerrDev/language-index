@@ -118,6 +118,22 @@ class Index(unittest.TestCase):
 
 
 class Design(unittest.TestCase):
+    def test_same_version_revision_in_edition_notes(self):
+        from unittest.mock import patch
+        from . import edition
+
+        port = CATALOGUE["H0"]
+        versions = {"H0": f"H0 {port.VERSION}"}
+        previous = {"versions": versions, "revisions": {"H0": "a" * 40}}
+        with patch.object(edition.run, "frozen", return_value=previous):
+            self.assertEqual(list(edition.updates()), [
+                ("H0", f"{port.VERSION} (aaaaaaaaa)", f"{port.VERSION} ({port.REVISION[:9]})", port.REVISION)
+            ])
+            previous["revisions"]["H0"] = port.REVISION
+            self.assertEqual(list(edition.updates()), [])
+            del previous["revisions"]
+            self.assertEqual(list(edition.updates()), [])
+
     def test_edition_15_ports(self):
         from .catalogue import check, cleverlang, hlang, hv, kitlang
         from .run import protocol

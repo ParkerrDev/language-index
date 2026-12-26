@@ -491,7 +491,7 @@ class Builder:
             return ""
         listed = ", ".join(E(n) for n in names[:-1]) + (" and " if len(names) > 1 else "") + E(names[-1])
         link = f'<a href="{REPO}/blob/master/evaluation/matched/edition{number}.md">edition {number} notes</a>'
-        return f"<p>Edition {number} moves {len(names)} entries to newer versions: {listed}. The {link} list each version.</p>"
+        return f"<p>Edition {number} updates {listed}. The {link} list the versions and source revisions.</p>"
 
     def method(self):
         s = self.data["summary"]

@@ -38,5 +38,6 @@ The website serves these files locally. The navigation uses the white [GitHub In
 * [Prove](https://code.botwork.se/Botwork/prove/src/commit/ba22fd6d2807337c0624b347a8018cfd7dd4077d/docs/assets/icon.png) uses the icon from its documentation, which is under the [Apache-2.0 license](https://code.botwork.se/Botwork/prove/src/commit/ba22fd6d2807337c0624b347a8018cfd7dd4077d/docs/LICENSE).
 * [Ultra](https://ultra.leostera.dev/assets/ultra.svg) uses its site icon.
 * [Odin](https://github.com/odin-lang/Odin/blob/dev-2026-12a/misc/logo-slim.png) uses the O from its logo, without the rest of the wordmark.
+* [Dewdrop](https://dewdrop.sh/favicon.svg) uses its site icon with [permission from the author](https://github.com/ParkerrDev/language-index/issues/10#issuecomment-8050024473).
 
-Ada, Pascal and Tcl have local text labels in place of project logos. Astra, Clank, LLMLang, Lom, Millipede, NanoLang, Tacit and Truss use neutral text labels, because their projects publish no mark of their own. Dewdrop uses a text label because its [license](https://github.com/dewdrop-org/dewdrop) covers its icon.
+Ada, Pascal and Tcl have local text labels in place of project logos. Astra, Clank, LLMLang, Lom, Millipede, NanoLang, Tacit and Truss use neutral text labels, because their projects publish no mark of their own.

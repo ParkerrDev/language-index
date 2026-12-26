@@ -9,12 +9,12 @@ from . import goose, step
 NAME = "Cleverlang"
 KEY = "cleverlang"
 NOTE = "CleverLang release build with checked arithmetic and fixed arrays. The driver borrows each argument as Bytes."
-VERSION = "0.4.2"
-SOURCE = "https://github.com/cleverlang/cleverlang/releases/tag/v0.4.2"
-REVISION = "5bad10dbfecb5b8fd16b40280fc384640b346ad6"
+VERSION = "0.4.3"
+SOURCE = "https://github.com/cleverlang/cleverlang/releases/tag/v0.4.3"
+REVISION = "3193573c5afe3aeb70f06a87a6e5a3a2288534d5"
 LICENSE = "Apache-2.0 WITH LLVM-exception"
 TOOL = "bin/clever"
-DIGEST = "1fd659ceac7d420d5bd6e2b28af00cf3ad26580989633ba69ee39e0f1d24c506"
+DIGEST = "5235bfd2052d0fad5dc6826220794becfed4e431a8bd3b0df325f95e24d5f514"
 ARTIFACT = "build/suite"
 LAUNCH = ["./build/suite"]
 RUN_ENV = {}

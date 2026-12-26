@@ -59,7 +59,7 @@
  "F*": {"tag": "v(\\d{4}\\.\\d+\\.\\d+)", "asset": "fstar-v{v}-Linux-x86_64.tar.gz", "how": "unpack, then rebuild fstar.lib if lib/fstar/lib/app changed"},
  "Goose": {"build": ["cmake -B build -DCMAKE_BUILD_TYPE=Release \"-DCMAKE_CXX_FLAGS=-include climits\"", "cmake --build build -j$JOBS", "cmake --install build --prefix $STAGE"], "carry": ["home"]},
  "Goth": {"how": "cargo build --release in the clone"},
- "H0": {"how": "the native build in the clone"},
+ "H0": {"build": ["./h0 self-host"], "take": {"h0": "h0/h0", "build/h0-linux-x64": "h0/build/h0-linux-x64", "std": "h0/std", "LICENSE": "h0/LICENSE"}},
  "Hale": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "asset": "hale-v{v}-x86_64-unknown-linux-gnu.tar.gz"},
  "H": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "asset": "h-{v}-linux-x86_64.tar.gz"},
  "Hot": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "asset": "hot_{v}_linux_x86_64.tar.gz"},

@@ -64,6 +64,7 @@ def begin():
         field=field,
         plans={name: toolchains.plan(name, old) for name in field},
         protocol=protocol,
+        revisions={name: port.REVISION for name, port in ports.CATALOGUE.items() if name in field},
         versions={name: data["entries"][name]["version"] for name in field if name in named},
     )
     path.write_bytes(gzip.compress(json.dumps(frozen, separators=(",", ":")).encode(), mtime=0))
@@ -85,7 +86,9 @@ def begin():
 
 def updates():
     """Name, old version, new version and revision of every entry that moved."""
-    before = run.frozen(run.FROZEN_LAST)["versions"]
+    previous = run.frozen(run.FROZEN_LAST)
+    before = previous["versions"]
+    revisions = previous.get("revisions", {})
     native = dict(
         Alien=(functional_build.LABEL, functional_build.ALIEN),
         Fire=(f"Fire {fire.VERSION} (native, system dialect)", f"v{fire.VERSION}"),
@@ -99,8 +102,16 @@ def updates():
         else:
             module = ports.CATALOGUE[name]
             new, rev = f"{name} {module.VERSION}", module.REVISION
-        if name in before and before[name] != new:
-            yield name, before[name].removeprefix(name + " "), new.removeprefix(name + " "), rev
+        if name not in before:
+            continue
+        old = before[name]
+        if old == new:
+            # Some compilers keep the same version across upstream commits.
+            prior = revisions.get(name)
+            if not prior or prior == rev:
+                continue
+            old, new = f"{old} ({prior[:9]})", f"{new} ({rev[:9]})"
+        yield name, old.removeprefix(name + " "), new.removeprefix(name + " "), rev
 
 
 def counts():
