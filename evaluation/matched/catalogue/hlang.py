@@ -33,12 +33,12 @@ NOTE = (
     "Native H from hlc -O3 --no-gc, the build its author recommends (H also has GC modes). "
     "A bad index aborts and signed overflow wraps."
 )
-VERSION = "0.5.2"
-SOURCE = "https://github.com/hlangdev/h-lang/releases/tag/v0.5.2"
-REVISION = "fc1475074e590a6a2fd5da4fc08d8455703b57d3"
+VERSION = "0.5.3"
+SOURCE = "https://github.com/hlangdev/h-lang/releases/tag/v0.5.3"
+REVISION = "93e5376f66bf494cd5ea197ee05cb5b36eaaa9dd"
 LICENSE = "Apache-2.0"
 TOOL = "bin/hlc"
-DIGEST = "004a2709b157ad45beda184736f5db92806cb1d06593930abb450ab0846cfa5f"
+DIGEST = "76daf9b65dcae398c04a775a2627fc51034254596f01e9661a7c4049250ab8d2"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}
@@ -125,12 +125,22 @@ struct Text
 end"""
 
 
-def driver():
+def dispatch():
     arms = []
     for i, task in enumerate(TASKS):
         arg = "str.parse_i64(a) ?? 0" if task in NUMERIC else "a"
         arms.append(f"  when {i}\n    q{i}({arg})")
     lines = "\n".join(arms)
+    return f"""def run(k: I64, a: String) -> I64
+  match k
+{lines}
+  else
+    0
+  end
+end"""
+
+
+def driver():
     return f"""def arg(i: I32) -> String
   p = c_argv(i)
   n: Usize = 0
@@ -140,13 +150,7 @@ def driver():
   bitcast[String](Text.new(p, n))
 end
 
-def run(k: I64, a: String) -> I64
-  match k
-{lines}
-  else
-    0
-  end
-end
+{dispatch()}
 
 def main() -> I32
   k = str.parse_i64(arg(1)) ?? 0

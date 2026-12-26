@@ -97,5 +97,8 @@
  "Odin": {"tag": "(dev-\\d+-\\d+[a-z]?)", "how": "unpack odin, base, core, shared and LICENSE from the release's linux-amd64 archive"},
  "Mojo": {"repo": "modular/modular", "tag": "mojo/v(\\d\\.\\d+\\.\\d+)", "how": "copy the modular folder of the mojo-compiler and mojo-compiler-mojo-libs wheels"},
  "Foundation": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "asset": "foundation-{v}-linux-x86_64.tar.gz"},
- "Zed": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "how": "unpack zedc, then build its static runtime from the tag as catalogue/reports/Zed.md says"}
+ "Zed": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "how": "unpack zedc, then build its static runtime from the tag as catalogue/reports/Zed.md says"},
+ "HV": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "asset": "hv-{v}-linux-x86_64.tar.gz"},
+ "Cleverlang": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "asset": "clever-{v}-linux-x86_64.tar.gz", "sidecar": "https://pkg.cleverlang.org/releases"},
+ "Kit Lang": {"tag": "v(\\d+\\.\\d+\\.\\d+)", "git": "https://gitlab.com/kit-lang/kit-lang.git", "asset": "kit-{tag}-linux-x86_64.tar.gz", "sidecar": "https://gitlab.com/api/v4/projects/kit-lang%2Fkit-lang/packages/generic/kit/{tag}", "carry": ["zig"]}
 }

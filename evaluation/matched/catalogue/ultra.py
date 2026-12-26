@@ -31,12 +31,12 @@ NOTE = (
     "UltraLang compiled to a static executable by its self-hosted compiler, ultrac --native. "
     "Signed overflow wraps and an index out of range reads 0."
 )
-VERSION = "0.87.0"
-SOURCE = "https://github.com/leostera/ultralang/releases/tag/v0.87.0"
-REVISION = "572fbf4b260f1cdef2cba7b9c5f79d82c859c747"
+VERSION = "0.88.2"
+SOURCE = "https://github.com/leostera/ultralang/releases/tag/v0.88.2"
+REVISION = "93bb7bbe9b2d876b87f23dff9b3d2d62d512da55"
 LICENSE = "MIT"
 TOOL = "bin/ultrac"
-DIGEST = "04eff40ebd0ed78947acd734adbd7733e7bf3db0ca022560aef3dd48c1272a1f"
+DIGEST = "371eebdbc6f6afd37c84def2eb0b5479ed097f70ee627ba6daadd34fc56e43ee"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

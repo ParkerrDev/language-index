@@ -26,12 +26,12 @@ NOTE = (
     "TypeScript compiled by VibeLang with no syntax plugins selected, then run by Node. "
     "The source is the TypeScript entry's, so only the compiler differs."
 )
-VERSION = "1eaa05ed"
+VERSION = "46419878"
 SOURCE = "https://github.com/smithersai/vibelang"
-REVISION = "1eaa05ed87dd098bdde2f074cc900b4783ae9382"
+REVISION = "464198786b445a8cdcf8e8398765380a6b69c2cf"
 LICENSE = "Apache-2.0"
 TOOL = "compiler/bin/vibelang"
-DIGEST = "1844fca63178acc3cb936d9781473d351718358dbf03e0020765385bec5703cd"
+DIGEST = "21fe22d2c9c428fb0999b1021190a30801ff6eef74f597de7cb343f1ae379d9a"
 ARTIFACT = "suite.js"
 LAUNCH = ["node", "./suite.js"]
 RUN_ENV = {}

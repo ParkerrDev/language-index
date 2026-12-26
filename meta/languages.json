@@ -640,5 +640,29 @@
   "license": "MIT",
   "logo": "zed.png",
   "color": null
+ },
+ "Cleverlang": {
+  "impl": "clever",
+  "site": "https://cleverlang.org/",
+  "source": "https://github.com/cleverlang/cleverlang",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "logo": "cleverlang.svg",
+  "color": "#5553a3"
+ },
+ "Kit Lang": {
+  "impl": "kit",
+  "site": "https://kit-lang.org/",
+  "source": "https://gitlab.com/kit-lang/kit-lang",
+  "license": "MIT",
+  "logo": "kitlang.svg",
+  "color": "#246e64"
+ },
+ "HV": {
+  "impl": "hvc",
+  "site": "https://h-lang.dev/hv/",
+  "source": "https://github.com/hlangdev/hv-lang",
+  "license": "Apache-2.0",
+  "logo": "hv.png",
+  "color": null
  }
 }

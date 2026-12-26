@@ -141,6 +141,9 @@ class Emitter:
             return f"const {name}{annotation} = {value};\n{rest}"
         return f"(let (({name} {value}))\n{indent(rest)})"
 
+    def choice(self, test, value, old):
+        return f"(if {test} {value} {old})"
+
     def branch(self, test, yes, no):
         if self.gig:
             return f"if ({test}) {{\n{indent(yes)}\n}} else {{\n{indent(no)}\n}}"
@@ -245,7 +248,7 @@ class Emitter:
                     value = (
                         f"if ({test}) {value} else {old}"
                         if self.gig
-                        else f"(if {test} {value} {old})"
+                        else self.choice(test, value, old)
                     )
                     return self.assign(key, value, rest, env, end, parent)
             return self.branch(

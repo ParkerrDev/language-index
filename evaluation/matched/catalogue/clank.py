@@ -32,12 +32,12 @@ from . import step
 NAME = "Clank"
 KEY = "clank"
 NOTE = "Bytecode for a Go VM, compiled at every launch. Loops become tail calls, and each table write copies the 257-entry list."
-VERSION = "dev+8f31b35"
+VERSION = "dev+4c38fd7"
 SOURCE = "https://github.com/dalurness/clank"
-REVISION = "8f31b35b5cc02f553f7dc5ee538dadbf26c4f275"
+REVISION = "4c38fd7f0f43dcb7d898a0510e969b7a8802a24f"
 LICENSE = "MIT"
 TOOL = "clank"
-DIGEST = "ff37fab9f1d0b496b8be933ff536574629085346e9b5e595dc29c4edda67203b"
+DIGEST = "5446407c65cbfd8a4bfd1c6ffa6be8cdd12b7da88cf196e09fdf42d2b3671030"
 ARTIFACT = "suite.clk"
 LAUNCH = ["{tools}/clank", "run", "suite.clk", "--"]
 RUN_ENV = {}

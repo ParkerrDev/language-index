@@ -31,12 +31,12 @@ NOTE = (
     "Dew compiled by its self-hosted compiler, dew build --opt release, to a static executable without libc. "
     "Signed overflow wraps and a bad index traps."
 )
-VERSION = "0.6.0"
-SOURCE = "https://github.com/dewdrop-org/dewdrop/releases/tag/v0.6.0"
-REVISION = "16c06df1af6630751ebae176bc8773054f3664ee"
+VERSION = "0.7.0"
+SOURCE = "https://github.com/dewdrop-org/dewdrop/releases/tag/v0.7.0"
+REVISION = "b597e3d9b87a26e34c43fe27b2f3f4813cf7f7f7"
 LICENSE = "LicenseRef-MITNC-1.0"
 TOOL = "dewdrop"
-DIGEST = "d96cf7ea9e4b2cea0be715aa65170fb7ef5b17ca2801e372983e0229e58adbcd"
+DIGEST = "8e4b1c5f022db4473930dee55579e89b4547e69c395e3bccf29e049e4176ae11"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

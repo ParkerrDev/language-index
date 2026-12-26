@@ -6,7 +6,7 @@ python3 -m evaluation.matched.upstream install [NAME]  install, repin and test t
 upstream.json holds one rule per entry. "tag" is a pattern for release tags whose group is the
 version. Without a tag newer than the pin, an entry pinned past its newest tag follows the
 default branch, and no entry ever moves to something older. "asset" installs a release file after
-checking the digest GitHub recorded for it. "build" and "take" compile a clone. "how" names the
+checking the digest from GitHub or the publisher’s SHA256 file. "build" and "take" compile a clone. "how" names the
 steps that still need a person, and "hold" lists releases that failed, with the reason.
 
 Downloaded build scripts and compilers run in a sandbox that cannot read the home folder.
@@ -132,6 +132,18 @@ def address(name, rule):
 
 def asset(name, rule, version, tag):
     """The release file of one version, or None while the tag has no published build."""
+    if "sidecar" in rule:
+        filename = rule["asset"].format(v=version, tag=tag)
+        url = rule["sidecar"].format(v=version, tag=tag) + "/" + filename
+        try:
+            checksum = fetch(url + ".sha256").decode().split()
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            raise
+        if not checksum or not re.fullmatch("[a-f0-9]{64}", checksum[0]):
+            raise ValueError(f"invalid SHA256 for {filename}")
+        return {"name": filename, "browser_download_url": url, "digest": "sha256:" + checksum[0]}
     repo, at = address(name, rule).split("github.com/")[1].removesuffix(".git"), tag
     if "from" in rule:
         repo, at = rule["from"][0], rule["from"][1].format(v=version)
@@ -470,7 +482,12 @@ def test(name, root, work, log):
     lines = log.read_text(errors="replace").splitlines()
     result = next((l for l in reversed(lines) if "answers checked" in l), "")
     if failed and result:
-        wrong = sorted({l.split()[2] for l in lines if l.startswith("FAIL q")})
+        failures = [line for line in lines if line.startswith("FAIL q")]
+        # The checker also rejects stderr, timeouts and launch failures. These can
+        # be host setup problems and must not blacklist a release as incorrect.
+        if not failures or any(not re.match(r"FAIL q\d+ \S+ rc=0 line=\d+ ", line) for line in failures):
+            raise RuntimeError(f"launch check failed, see {log}") from failed
+        wrong = sorted({line.split()[2] for line in failures})
         raise WrongAnswer(f"wrong answers in {len(wrong)} programs: {', '.join(wrong[:6])}")
     if failed:
         raise failed
@@ -490,7 +507,7 @@ def verify(name):
         info, command = toolchains.build(Path(folder), name, EDITION)
         print(info["version"], flush=True)
         env = dict(os.environ)
-        for inputs, _, problem in check.results(command, env, Path(command[0]).parent, True):
+        for inputs, _, problem in check.results(command, env, Path(folder) / toolchains.LANGS[name], True):
             total += len(inputs)
             bad += problem is not None
             if problem:

@@ -6,11 +6,11 @@ import os
 from pathlib import Path
 import subprocess
 
-ALIEN = "12a1429931de35ddc9edc5577d5200dd54886334"
+ALIEN = "083ffa1efea18af6cd317d282a15eadfaa5d048d"
 GIG = "7050cb561a91caf38fec17a1878c235f5458bf91"
 GIG_VERSION = "0.2.0"
 STAGE0 = "016e7c1101e487838bdee03cb565ed08173307e8bdfd47829afbeaa896efd88d"
-COMPILER = "bdabebd97b7d96355bff05b08d83aa5f351a41045384958fb708f1a0eb307913"
+COMPILER = "bcacc9c8fb550ab68c102a5ba29a64ff6e5932eb57245994a88a08381c6467ff"
 LABEL = f"Alien {ALIEN[:8]} (native O2)"
 GIG_LABEL = f"Gig {GIG_VERSION} ({GIG[:8]})"
 COMPILE = (

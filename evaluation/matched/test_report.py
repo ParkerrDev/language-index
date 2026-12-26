@@ -118,6 +118,20 @@ class Index(unittest.TestCase):
 
 
 class Design(unittest.TestCase):
+    def test_edition_15_ports(self):
+        from .catalogue import check, cleverlang, hlang, hv, kitlang
+        from .run import protocol
+
+        self.assertEqual(set(field_for(15)) - set(field_for(14)), {"Cleverlang", "HV", "Kit Lang"})
+        before, after = (protocol(n)["scripts"] for n in (14, 15))
+        for module in (cleverlang, hv, kitlang):
+            path = f"catalogue/{module.KEY}.py"
+            self.assertNotIn(path, before)
+            self.assertIn(path, after)
+            check.shape(module)
+        self.assertEqual(hlang.kernels(), hv.kernels())
+        self.assertNotIn('extern "C"', hv.files()["suite.hlv"])
+
     def test_v_port(self):
         from .catalogue import vlang
         from .run import protocol
