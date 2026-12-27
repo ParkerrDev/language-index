@@ -198,7 +198,9 @@ Canonical rewrites (each is generic and rule-checked):
   non-``}`` statement, because e.g. ``return 1 -n`` would reparse as
   one binary expression and ``x-- -y`` at a bare-body boundary would
   be rejected or misread; a separated ``x-- y`` is the postfix update
-  followed by the next statement. Inside braces the same rule applies.
+  followed by the next statement. The same rule separates a reduction
+  tail from its preceding statements. Subtraction before a negative
+  operand keeps a space to distinguish it from postfix ``--``.
 * Consecutive zero-initialized ``var a`` / ``var b`` declarations in
   the same statement list (including hoisted declarations at the top
   of a kernel) merge into the formatter's ``var a, b`` form. Each name
@@ -218,13 +220,16 @@ V2 canonical rewrites (each generic and rule-checked):
   ``s[i]`` is replaced by ``i`` itself and the loop becomes
   ``for i in s`` with ``i`` as the byte value (not the index): this is
   value-preserving because each replaced read denoted exactly that
-  byte. The byte loop snapshots the view's length once and never
-  bounds-checks, matching the checked ``s[i]`` reads it replaces.
+  byte. A length alias needs one top-level definition before the loop.
+  The byte loop snapshots the view's length once and never bounds-checks,
+  matching the checked ``s[i]`` reads it replaces. An earlier read of an
+  eliminated index still needs its original zero-initialized local.
 * Strided counted loops: a ``while`` loop whose only update is a final
   ``i += 2`` becomes ``for i in B by 2`` (or the offset form
   ``for j in init..B by 2``), under the same declaration, purity,
   liveness and dominance proofs as the step-1 rewrite, plus bounds
-  proving the ``+2`` step cannot overflow ``Int``.
+  proving the ``+2`` step and any offset in the following comparison
+  cannot overflow ``Int``.
 * Mixed zero-init declarations merge too: ``var table[257]`` joins an
   adjacent ``var best`` row as ``var table[257],best`` (or the reverse
   order), and inside one-line short functions every ``var`` list and
@@ -237,6 +242,7 @@ V3 canonical rewrites (each generic and rule-checked):
   with the same counted-loop snapshot and bounds-elision proofs.
 * A final ``return v`` can fall through to the dispatch's named result.
   A nonzero initializer stays in the arm, in its original position.
+  When a length initializer is inlined, the final length read stays explicit.
 
 V6 canonical rewrites (each generic and rule-checked):
 
@@ -332,8 +338,9 @@ V7 canonical rewrites (each generic and rule-checked):
   that loop was entered -- entering a loop body replaces the proof
   context, so facts from before the loop can never go stale at a
   backedge. ``j`` is stored only by the declaration and the increment
-  and read only by the three pattern statements, the returned value
-  does not read ``j``, and no reduction occurs in INIT/bound/``P``. The
+  and read only by the two tests. The same whole-tree privacy check
+  applies to a prefix folded into a sum or count, even in a nested
+  reduction. No reduction occurs in INIT/bound/``P``. The
   ``all`` clause evaluates INIT then the bound snapshot, exactly the
   declaration then the first ``while`` test, and evaluates ``P`` for the
   same indices in the same order until it first fails or the bound is
@@ -982,19 +989,18 @@ def _parse_offset(c):
     return None
 
 
-def _offset_bound_safe(bound, inc, init, aliases, loop_top):
+def _offset_bound_safe(bound, inc, init, step, defs, loop_top):
     if not (0 < inc.value <= INT_MAX and _lit(init) and _in_range(init.value + inc.value)):
         return False
-    if _is_len_s(bound):
-        return True
     if _lit(bound):
-        return _in_range(bound.value - inc.value)
-    return isinstance(bound, ast.Name) and bound.id in aliases and aliases[bound.id] < loop_top
+        # The last successful test has i + inc <= bound - 1. Even when
+        # i + step fits, the next i + inc can overshoot bound by step - 1.
+        return _in_range(bound.value - inc.value) and bound.value - 1 + step <= INT_MAX
+    return _bound_is_len_s(bound, defs, loop_top)
 
 
 def analyze_tree(nodes):
     defs = _top_level_definitions(nodes)
-    aliases = {n: i for n, (i, v) in defs.items() if _is_len_s(v)}
     structural = []
     for parent, i, n, loop_top in _statement_lists(nodes):
         if not isinstance(n, ast.While) or n.orelse:
@@ -1042,7 +1048,7 @@ def analyze_tree(nodes):
                         or _names(decl.value) & _assigned_names(between)):
             continue
         if off is not None:
-            if not _offset_bound_safe(bound, inc, decl.value, aliases, loop_top):
+            if not _offset_bound_safe(bound, inc, decl.value, step, defs, loop_top):
                 continue
             bound = ast.BinOp(left=bound, op=ast.Sub(), right=ast.Constant(inc.value))
         if _live_after_loop(nodes, n, var):
@@ -1071,10 +1077,11 @@ def analyze_tree(nodes):
             # A `len(s)` bound is the byte length of an actual string,
             # bounded by the same in-range size the counted-loop proofs
             # already rely on, so the +2 step stays in range there too.
+            # An exit proof for i == Int.max alone says nothing about
+            # an inclusive +2 step from Int.max - 1.
             threshold = INT_MAX - 1 if c.inclusive else INT_MAX
             if (_upper_bound(c.bound, defs, c.loop_top) >= threshold
-                    and not _bound_is_len_s(c.bound, defs)
-                    and rule != "inclusive_body_dominates_exit"):
+                    and not _bound_is_len_s(c.bound, defs, c.loop_top)):
                 continue
         c = c._replace(rule=rule)
         candidates.append(c)
@@ -1082,10 +1089,11 @@ def analyze_tree(nodes):
     return Analysis(candidates, skipped)
 
 
-def _bound_is_len_s(bound, defs):
+def _bound_is_len_s(bound, defs, before=None):
     if _is_len_s(bound):
         return True
     return (isinstance(bound, ast.Name) and bound.id in defs
+            and (before is None or defs[bound.id][0] < before)
             and _is_len_s(defs[bound.id][1]))
 
 
@@ -1116,7 +1124,7 @@ def _subst_byte(node, var):
     return node
 
 
-def _byte_rewrite(var, init, bound, body, defs, root=None, while_node=None):
+def _byte_rewrite(var, init, bound, body, defs, root=None, while_node=None, loop_top=None):
     """Counted ``len(s)`` loop -> direct byte / indexed loop, when exact.
 
     The elem-binding form is rejected when ``elem`` is read after the
@@ -1124,7 +1132,7 @@ def _byte_rewrite(var, init, bound, body, defs, root=None, while_node=None):
     tree's function-scoped variable) or stored to anywhere in the
     remaining body (pattern bindings are immutable, ``E0660``); the
     counted form is the conservative fallback in both cases."""
-    if not (_lit(init, 0) and _bound_is_len_s(bound, defs)):
+    if not (_lit(init, 0) and _bound_is_len_s(bound, defs, loop_top)):
         return None
     first = body[0] if body else None
     # Biased first load ``x := s[var] - C`` / ``+ C`` (literal
@@ -1427,10 +1435,16 @@ def _negate(e):
     return ast.UnaryOp(op=ast.Not(), operand=e)
 
 
-def _prefix_match(loop, body, name):
+def _private_scan(root, j, wh, ifst):
+    """An `all` binding cannot supply the final counter to later reads."""
+    loads = _load_count(wh.test, j) + _load_count(ifst.test, j)
+    return _name_uses(root, j) == (2, loads)
+
+
+def _prefix_match(loop, body, name, root):
     """``j = INIT; while j < BOUND && P { j++ } if j == BOUND { upd }``
-    becomes an inner clause: the update fires exactly when every
-    ``P`` fails on ``INIT..BOUND``, i.e. an ``all`` over ``NEG(P)``.
+    becomes an inner clause: the update fires exactly when ``P`` holds
+    for every position in ``INIT..BOUND``.
     Returns (kind, clauses, guard, pre, tail) or None."""
     if len(body) != 3:
         return None
@@ -1474,7 +1488,7 @@ def _prefix_match(loop, body, name):
     if isinstance(loop, ForRange) and _lit(loop.init) and _lit(init) \
             and isinstance(bound, ast.Name) and bound.id == loop.var:
         proved = proved or init.value <= loop.init.value
-    if not proved or j in _names(bound):
+    if not proved or j in _names(bound) or not _private_scan(root, j, wh, ifst):
         return None
     upd = ifst.body[0]
     if not (isinstance(upd, ast.AugAssign) and isinstance(upd.target, ast.Name)
@@ -1518,7 +1532,7 @@ def _count_seed_ok(value, clauses):
             (_lit(clause.init) and clause.init.value >= int(clause.inclusive)))
 
 
-def _materialize(stmts, guard, tail):
+def _materialize(stmts, guard, tail, root):
     """Replace ``acc2 = INIT; LOOP(acc2 += ...)`` pairs inside a reduction
     body prefix with ``acc2 = INIT + (reduction)``, the seeded ``max``,
     or a plain ``sum`` for a literal zero INIT (a nonzero sum seed
@@ -1542,7 +1556,7 @@ def _materialize(stmts, guard, tail):
                 name = decl.targets[0].id
                 if name not in ("n", "s", "table") and isinstance(
                         loop, (ForRange, ByteFor, IndexedFor)):
-                    matched = _loop_match(loop, name, decl.value)
+                    matched = _loop_match(loop, name, decl.value, root)
                     if matched is not None:
                         kind2, clauses2, guard2, pre2, tail2 = matched
                         loads_in_loop = any(
@@ -1625,13 +1639,13 @@ def _update_target_id(clauses):
     return None
 
 
-def _loop_match(loop, name, seed_expr=None):
+def _loop_match(loop, name, seed_expr, root):
     clauses, body = [loop], loop.body
     while len(body) == 1 and isinstance(body[0], (ForRange, ByteFor, IndexedFor)):
         clauses.append(body[0])
         body = body[0].body
     if len(clauses) == 1:
-        prefixed = _prefix_match(loop, body, name)
+        prefixed = _prefix_match(loop, body, name, root)
         if prefixed is not None:
             return prefixed
     matched = _match_update(body, name)
@@ -1650,8 +1664,8 @@ def _loop_match(loop, name, seed_expr=None):
         if seed_expr is None or not _entry_safe(seed_expr):
             return None
         tail = Tern(guard, tail, copy.deepcopy(seed_expr))
-        return kind.split("-")[0], clauses, None, _materialize(pre, None, tail), tail
-    return kind, clauses, guard, _materialize(pre, guard, tail), tail
+        kind, guard = kind.split("-")[0], None
+    return kind, clauses, guard, _materialize(pre, guard, tail, root), tail
 
 
 def _acc_allowed(tree, name, allowed_ids):
@@ -2030,8 +2044,7 @@ def _prefix_ifall(ss, i, root, ctx):
         return None, None
     if not _init_le_bound(decl.value, bound, ctx):
         return None, None
-    pattern_loads = _load_count(wh.test, j) + _load_count(ifst.test, j)
-    if _name_uses(root, j) != (2, pattern_loads):
+    if not _private_scan(root, j, wh, ifst):
         return None, None
     clause = ForRange(j, decl.value, bound, False, [], 1)
     red = Reduction("all", [clause], None, [], p_expr, None)
@@ -2224,7 +2237,7 @@ def _reduction_rewrite_once(ss, parameter):
                     decl, decl_idx = st, d
                     break
             seed_expr = decl.value if decl is not None else ast.Constant(0)
-            matched = _loop_match(loop, name, seed_expr)
+            matched = _loop_match(loop, name, seed_expr, ss)
             if matched is None:
                 continue
             kind, clauses, guard, pre, tail = matched
@@ -2511,7 +2524,7 @@ def rewrite_tree(nodes, task=None):
                     inclusive = False
                 walked = walk(c.body, declared | {c.var})
                 byte = (_byte_rewrite(c.var, c.init, bound, walked, defs,
-                                      nodes, c.while_node)
+                                      nodes, c.while_node, c.loop_top)
                         if c.step == 1 and not c.offset else None)
                 if byte is not None:
                     out.append(byte)
@@ -2562,10 +2575,11 @@ def _hoisted_names(nodes, parameter):
     the loop body, matching the emitted code.  The 96 shared trees need no
     hoists, so their canonical output is unchanged.
     """
-    # ForRange isn't a Python AST node. Collect assignments during the same
-    # traversal as reads so definitions inside rewritten loops stay visible.
-    assigned, unbound = set(), set()
-    scopes = [{parameter, "table"}]
+    # Validation already required every local to have an assignment in
+    # the original tree. Byte iteration or zero-fill elimination can drop
+    # the last store to an index while a pre-read still needs its zero.
+    unbound = set()
+    scopes = [{parameter, "table", "len"}]
 
     def visible(name):
         return any(name in scope for scope in scopes)
@@ -2598,7 +2612,6 @@ def _hoisted_names(nodes, parameter):
                 read(st.value)
                 target, = st.targets
                 if isinstance(target, ast.Name):
-                    assigned.add(target.id)
                     scopes[-1].add(target.id)
                 else:
                     read(target)
@@ -2606,7 +2619,6 @@ def _hoisted_names(nodes, parameter):
                 read(st.target)
                 read(st.value)
                 if isinstance(st.target, ast.Name):
-                    assigned.add(st.target.id)
                     if not visible(st.target.id):
                         unbound.add(st.target.id)
                     scopes[-1].add(st.target.id)
@@ -2614,7 +2626,6 @@ def _hoisted_names(nodes, parameter):
                 # `v min= E` reads both `v` and `E` and writes `v`.
                 read(st.value)
                 if isinstance(st.target, ast.Name):
-                    assigned.add(st.target.id)
                     if not visible(st.target.id):
                         unbound.add(st.target.id)
                     scopes[-1].add(st.target.id)
@@ -2625,14 +2636,10 @@ def _hoisted_names(nodes, parameter):
             elif isinstance(st, ForRange):
                 read(st.init)
                 read(st.bound)
-                assigned.add(st.var)
                 nested(st.body, st.var)
             elif isinstance(st, ByteFor):
-                assigned.add(st.var)
                 nested(st.body, st.var)
             elif isinstance(st, IndexedFor):
-                assigned.add(st.index)
-                assigned.add(st.elem)
                 nested(st.body, st.index, st.elem)
             elif isinstance(st, Reduction):
                 if st.seed is not None:
@@ -2642,16 +2649,7 @@ def _hoisted_names(nodes, parameter):
                     if isinstance(clause, ForRange):
                         read(clause.init)
                         read(clause.bound)
-                        assigned.add(clause.var)
-                        scopes[-1].add(clause.var)
-                    elif isinstance(clause, ByteFor):
-                        assigned.add(clause.var)
-                        scopes[-1].add(clause.var)
-                    elif isinstance(clause, IndexedFor):
-                        assigned.add(clause.index)
-                        assigned.add(clause.elem)
-                        scopes[-1].add(clause.index)
-                        scopes[-1].add(clause.elem)
+                    scopes[-1].update(_clause_vars(clause))
                 read(st.guard)
                 walk(st.pre)
                 read(st.tail)
@@ -2665,7 +2663,7 @@ def _hoisted_names(nodes, parameter):
                 read(st)
 
     walk(nodes)
-    return assigned & unbound
+    return unbound
 
 
 # --- canonical one-line Sweat emitter ---
@@ -2953,8 +2951,11 @@ class Emitter:
         else:
             raise ValueError("unsupported expression")
         own = self.level(n)
-        return (self.operand(left, own, isinstance(n, ast.Compare), signed_head)
-                + OPS[type(op)] + self.operand(right, own, True))
+        lhs = self.operand(left, own, isinstance(n, ast.Compare), signed_head)
+        rhs = self.operand(right, own, True)
+        # Keep subtraction followed by negation distinct from postfix `--`.
+        sep = "- " if isinstance(op, ast.Sub) and rhs.startswith("-") else OPS[type(op)]
+        return lhs + sep + rhs
 
     def block(self, ss, top=False, *, loop=False, tail=False):
         rows = self._rows(ss, top, tail)
@@ -2975,6 +2976,15 @@ class Emitter:
         # An initialized named result already has its '=' in the header.
         sep = "" if self.named_init is not None else "=" if self.named_ret else " = "
         return sep + " ".join(rows)
+
+    @staticmethod
+    def _append_row(rows, row):
+        # After an unbraced statement these tokens can continue the
+        # previous RHS (or be misread after ++/--). A reduction's final
+        # expression has exactly the same boundary as a function tail.
+        if rows and row.startswith(("-", "(", "[")) and not rows[-1].endswith("}"):
+            rows[-1] += ";"
+        rows.append(row)
 
     def _rows(self, ss, top, tail=False):
         self.scopes.append(set())
@@ -3020,17 +3030,7 @@ class Emitter:
             if single_var and rows and _VAR_LIST_ROW.match(rows[-1]):
                 rows[-1] += "," + single_var.group(1)
                 continue
-            # Semicolon-free short bodies: a separator is kept only when
-            # the next statement starts with `-`, `(` or `[` after a
-            # statement not ending in `}`. Those continuations would be
-            # absorbed into the previous RHS (or, at a bare-body or
-            # `--` boundary, rejected/misread), e.g. `return 1 -n`,
-            # `x++ -n` in a bare body, or `x-- -y`. Every other next
-            # statement (identifier, keyword, digit, ...) starts a new
-            # statement after `return`, `++`/`--` or a bare control.
-            if rows and row.startswith(("-", "(", "[")) and not rows[-1].endswith("}"):
-                rows[-1] += ";"
-            rows.append(row)
+            self._append_row(rows, row)
         return rows
 
     def _loop_head(self, n):
@@ -3066,11 +3066,14 @@ class Emitter:
         text += ":"
         clause_vars = set().union(*map(_clause_vars, n.clauses))
         self.scopes.append(clause_vars)
-        rows = [self.stmt(stmt, False) for stmt in n.pre]
-        rows = [row for row in rows if row is not None]
-        tail = self.expr(n.tail)
+        rows = []
+        for stmt in n.pre:
+            row = self.stmt(stmt, False)
+            if row is not None:
+                self._append_row(rows, row)
+        self._append_row(rows, self.expr(n.tail))
         self.scopes.pop()
-        return text + " ".join(rows + [tail])
+        return text + " ".join(rows)
 
     def stmt(self, n, tail):
         if isinstance(n, ast.Return):
@@ -3891,7 +3894,9 @@ class DispatchArm(Emitter):
         # subsequent assignments (including a reset) stay in the arm.
         self.hoisted.discard("v")
         self.named_init = self.named_decl = None
-        if self.named_ret != "v":
+        # An inlined length has no initializer left in the arm. Emit its
+        # final read explicitly instead of falling through to the zero v.
+        if self.named_ret != "v" or self.inline_len == "v":
             self.named_ret = None
 
     def arm(self, shared, views=None, spans=None, places=None, moduli=None, extents=None,
