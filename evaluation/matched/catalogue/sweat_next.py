@@ -339,8 +339,9 @@ V7 canonical rewrites (each generic and rule-checked):
   context, so facts from before the loop can never go stale at a
   backedge. ``j`` is stored only by the declaration and the increment
   and read only by the two tests. The same whole-tree privacy check
-  applies to a prefix folded into a sum or count, even in a nested
-  reduction. No reduction occurs in INIT/bound/``P``. The
+  applies to a prefix folded into a sum, count or nested ``all``/``any``:
+  an enclosing loop's initializer can read the previous scan's final
+  counter. No reduction occurs in INIT/bound/``P``. The
   ``all`` clause evaluates INIT then the bound snapshot, exactly the
   declaration then the first ``while`` test, and evaluates ``P`` for the
   same indices in the same order until it first fails or the bound is
@@ -409,9 +410,15 @@ NAME, KEY, VERSION, REVISION, DIGEST = "Sweat", "sweat", "1.2.8", "dc031f1e154ba
 ARTIFACT, LAUNCH, RUN_ENV = "suite", ["./suite"], {}
 INT_MIN, INT_MAX = -(2**63), 2**63 - 1
 INT_MIN_LITERAL = 2**63
+# A bare read next to another statement (e.g. `v=sum for ...`) can
+# introduce a reduction or operator. Keep these names as ordinary values.
+CONTEXTUAL_NAMES = frozenset("""
+sum product count min max argmin argmax all any find streak chain steps
+bisect pack at by to divides flag handle comptime perform
+""".split())
 # Sweat keywords, the discard pattern and the tree's only builtin.
 RESERVED_BINDINGS = frozenset("""
-as assert async break const continue default dyn effect else ensures enum
+as assert async break const continue default defer dyn effect else ensures enum
 example export extern fail fails fn for if impl in inout io let loop match
 module pass pkg pub ref requires resource return scope select self Self spawn
 struct test trait type unsafe use var where while with true false _ len
@@ -919,7 +926,7 @@ def _minmax_rewrite(st, declared):
             and isinstance(stmt.targets[0], ast.Name)):
         return None
     name = stmt.targets[0].id
-    if name in ("table", "n", "s") or name not in declared:
+    if name in ("table", "n", "s") or name in CONTEXTUAL_NAMES or name not in declared:
         return None
     kind = _min_max_cmp(st.test, name, stmt.value)
     if kind is not None:
@@ -1435,17 +1442,13 @@ def _negate(e):
     return ast.UnaryOp(op=ast.Not(), operand=e)
 
 
-def _private_scan(root, j, wh, ifst):
-    """An `all` binding cannot supply the final counter to later reads."""
-    loads = _load_count(wh.test, j) + _load_count(ifst.test, j)
-    return _name_uses(root, j) == (2, loads)
+def _private_scan(body, root):
+    """Match ``j = INIT; while j < B && P { j++ }; if j == B { action }``.
 
-
-def _prefix_match(loop, body, name, root):
-    """``j = INIT; while j < BOUND && P { j++ } if j == BOUND { upd }``
-    becomes an inner clause: the update fires exactly when ``P`` holds
-    for every position in ``INIT..BOUND``.
-    Returns (kind, clauses, guard, pre, tail) or None."""
+    All three prefix rewrites replace the mutable counter with a clause
+    binding. Even an earlier loop header may read its value on re-entry.
+    The caller must separately prove INIT <= B and check the action.
+    """
     if len(body) != 3:
         return None
     decl, wh, ifst = body
@@ -1457,6 +1460,8 @@ def _prefix_match(loop, body, name, root):
         return None
     j = decl.targets[0].id
     init = decl.value
+    if j in ("n", "s", "table") or j in _names(init):
+        return None
     test = wh.test
     if not (isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And)
             and len(test.values) >= 2):
@@ -1478,19 +1483,33 @@ def _prefix_match(loop, body, name, root):
     if not (isinstance(itest, ast.Compare) and len(itest.ops) == 1
             and isinstance(itest.ops[0], ast.Eq)
             and isinstance(itest.left, ast.Name) and itest.left.id == j
-            and _same_ast(itest.comparators[0], bound)):
+            and _same_expr(itest.comparators[0], bound)):
         return None
+    if j in _names(bound) or any(isinstance(x, Reduction)
+                                 for e in (init, bound, p_expr) for x in _walk_nodes(e)):
+        return None
+    loads = _load_count(wh.test, j) + _load_count(ifst.test, j)
+    if _name_uses(root, j) != (2, loads):
+        return None
+    return j, init, bound, p_expr, ifst.body[0]
+
+
+def _prefix_match(loop, body, name, root):
+    """Fold an update that fires exactly when the whole prefix matches."""
+    scan = _private_scan(body, root)
+    if scan is None:
+        return None
+    j, init, bound, p_expr, upd = scan
     # INIT <= BOUND must be provable, or an empty range would disagree
     # with the while loop when INIT > BOUND.
-    proved = _same_ast(init, bound)
+    proved = _same_expr(init, bound)
     if _lit(init) and _lit(bound):
         proved = proved or init.value <= bound.value
     if isinstance(loop, ForRange) and _lit(loop.init) and _lit(init) \
             and isinstance(bound, ast.Name) and bound.id == loop.var:
         proved = proved or init.value <= loop.init.value
-    if not proved or j in _names(bound) or not _private_scan(root, j, wh, ifst):
+    if not proved:
         return None
-    upd = ifst.body[0]
     if not (isinstance(upd, ast.AugAssign) and isinstance(upd.target, ast.Name)
             and upd.target.id == name and isinstance(upd.op, ast.Add)):
         return None
@@ -1684,58 +1703,18 @@ def _clause_vars(loop):
     return {loop.var}
 
 
-def _any_prefix(loop, clauses, body, ret):
+def _any_prefix(clauses, body, ret, root):
     """``var j; while j < B && P { j++ } if j == B { return A }`` fused
     with the enclosing loop into ``all`` over ``any`` of ``NEG(P)``:
     reaching ``B`` means no ``j`` satisfied ``NEG(P)``. Returns the
     replacement Return statement's Tern, or None."""
-    stmts = body
-    init = ast.Constant(0)
-    if isinstance(stmts[0], ast.Assign):
-        if not (len(stmts[0].targets) == 1
-                and isinstance(stmts[0].targets[0], ast.Name)):
-            return None
-        init = stmts[0].value
-        stmts = stmts[1:]
-    if len(stmts) != 2:
+    scan = _private_scan(body, root)
+    if scan is None:
         return None
-    wh, ifst = stmts
-    decl = body[0] if isinstance(body[0], ast.Assign) else None
-    j = None
-    # j is the while counter: recover it from the increment.
-    if not (isinstance(wh, ast.While) and not wh.orelse and len(wh.body) == 1
-            and isinstance(wh.body[0], ast.AugAssign)
-            and isinstance(wh.body[0].target, ast.Name)
-            and isinstance(wh.body[0].op, ast.Add) and _lit(wh.body[0].value, 1)):
+    j, init, bound, p_expr, action = scan
+    if not isinstance(action, ast.Return) or not _init_le_bound(init, bound, None):
         return None
-    j = wh.body[0].target.id
-    if decl is not None and decl.targets[0].id != j:
-        return None
-    test = wh.test
-    if not (isinstance(test, ast.BoolOp) and isinstance(test.op, ast.And)
-            and len(test.values) >= 2):
-        return None
-    head = test.values[0]
-    if not (isinstance(head, ast.Compare) and len(head.ops) == 1
-            and isinstance(head.ops[0], ast.Lt)
-            and isinstance(head.left, ast.Name) and head.left.id == j):
-        return None
-    bound = head.comparators[0]
-    rest = test.values[1:]
-    p_expr = rest[0] if len(rest) == 1 else ast.BoolOp(op=ast.And(), values=rest)
-    if not (isinstance(ifst, ast.If) and not ifst.orelse and len(ifst.body) == 1
-            and isinstance(ifst.body[0], ast.Return)
-            and isinstance(ifst.test, ast.Compare) and len(ifst.test.ops) == 1
-            and isinstance(ifst.test.ops[0], ast.Eq)
-            and isinstance(ifst.test.left, ast.Name) and ifst.test.left.id == j
-            and _same_ast(ifst.test.comparators[0], bound)):
-        return None
-    proved = _same_ast(init, bound) or (_lit(init, 0) and _is_len_s(bound))
-    if _lit(init) and _lit(bound):
-        proved = proved or init.value <= bound.value
-    if not proved or j in _names(bound):
-        return None
-    a_value, b_value = ifst.body[0].value, ret.value
+    a_value, b_value = action.value, ret.value
     if a_value is None or b_value is None:
         return None
     clause_vars = set()
@@ -1768,8 +1747,8 @@ def _any_rewrite_once(ss):
         while len(body) == 1 and isinstance(body[0], (ForRange, ByteFor, IndexedFor)):
             clauses.append(body[0])
             body = body[0].body
-        if len(body) == 4 or (len(body) == 3 and isinstance(body[0], ast.Assign)):
-            prefixed = _any_prefix(loop, clauses, body, ret)
+        if len(body) == 3:
+            prefixed = _any_prefix(clauses, body, ret, ss)
             if prefixed is not None:
                 return ss[:i] + [prefixed] + ss[i + 2:]
         if len(body) != 1 or not isinstance(body[0], ast.If) or body[0].orelse:
@@ -1999,56 +1978,16 @@ def _prefix_ifall(ss, i, root, ctx):
     pattern statements and the returned value must not read it, since
     the clause binding does not outlive the test.
     """
-    if i + 2 >= len(ss):
+    scan = _private_scan(ss[i:i + 3], root)
+    if scan is None:
         return None, None
-    decl, wh, ifst = ss[i], ss[i + 1], ss[i + 2]
-    if not (isinstance(decl, ast.Assign) and len(decl.targets) == 1
-            and isinstance(decl.targets[0], ast.Name)):
+    j, init, bound, p_expr, action = scan
+    if not (isinstance(action, ast.Return) and action.value is not None
+            and _init_le_bound(init, bound, ctx)):
         return None, None
-    j = decl.targets[0].id
-    if j in ("n", "s", "table") or j in _names(decl.value):
-        return None, None
-    if not (isinstance(wh, ast.While) and not wh.orelse
-            and isinstance(wh.test, ast.BoolOp)
-            and isinstance(wh.test.op, ast.And) and len(wh.test.values) >= 2):
-        return None, None
-    head = wh.test.values[0]
-    if not (isinstance(head, ast.Compare) and len(head.ops) == 1
-            and isinstance(head.ops[0], ast.Lt)
-            and isinstance(head.left, ast.Name) and head.left.id == j):
-        return None, None
-    bound = head.comparators[0]
-    if j in _names(bound):
-        return None, None
-    if not (len(wh.body) == 1 and isinstance(wh.body[0], ast.AugAssign)
-            and isinstance(wh.body[0].target, ast.Name)
-            and wh.body[0].target.id == j
-            and isinstance(wh.body[0].op, ast.Add)
-            and _lit(wh.body[0].value, 1)):
-        return None, None
-    rest = wh.test.values[1:]
-    p_expr = rest[0] if len(rest) == 1 else ast.BoolOp(op=ast.And(), values=rest)
-    if not (isinstance(ifst, ast.If) and not ifst.orelse
-            and len(ifst.body) == 1 and isinstance(ifst.body[0], ast.Return)
-            and isinstance(ifst.test, ast.Compare) and len(ifst.test.ops) == 1
-            and isinstance(ifst.test.ops[0], ast.Eq)
-            and isinstance(ifst.test.left, ast.Name)
-            and ifst.test.left.id == j
-            and _same_expr(ifst.test.comparators[0], bound)):
-        return None, None
-    a_value = ifst.body[0].value
-    if a_value is None or j in _names(a_value):
-        return None, None
-    if any(isinstance(x, Reduction)
-           for e in (decl.value, bound, p_expr) for x in _walk_nodes(e)):
-        return None, None
-    if not _init_le_bound(decl.value, bound, ctx):
-        return None, None
-    if not _private_scan(root, j, wh, ifst):
-        return None, None
-    clause = ForRange(j, decl.value, bound, False, [], 1)
+    clause = ForRange(j, init, bound, False, [], 1)
     red = Reduction("all", [clause], None, [], p_expr, None)
-    return ast.If(test=red, body=[ast.Return(a_value)], orelse=[]), j
+    return ast.If(test=red, body=[action], orelse=[]), j
 
 
 def _rewrite_values(ss, root, defs):
@@ -2793,6 +2732,16 @@ def _membership_pattern(values):
     return members if len(set(members)) == len(members) else None
 
 
+def _read_name(name):
+    return f"({name})" if name in CONTEXTUAL_NAMES else name
+
+
+def _word_operand(word, operand):
+    """The short-line formatter treats `down`, `over` and `mod` as names."""
+    sep = "" if operand.startswith(("(", "-")) else " "
+    return word + sep + operand
+
+
 class Emitter:
     def __init__(self, task, nodes):
         self.nodes, self.numeric = nodes, task in NUMERIC
@@ -2818,7 +2767,8 @@ class Emitter:
         if not isinstance(nodes[-1].value, ast.Name):
             return None, None, None
         name = nodes[-1].value.id
-        if name in (parameter, "table") or name in self.hoisted or name[0].isupper():
+        # Avoid forming the `min=` and `max=` update tokens in a header.
+        if name in (parameter, "table", "min", "max") or name in self.hoisted or name[0].isupper():
             return None, None, None
         for st in nodes:
             if isinstance(st, ForRange) and st.var == name:
@@ -2913,7 +2863,9 @@ class Emitter:
                 return "true" if n.value else "false"
             return str(n.value) + ("i64" if signed_head else "")
         if isinstance(n, ast.Name):
-            return "#s" if n.id == self.inline_len else n.id
+            if n.id == self.inline_len:
+                return "#s"
+            return _read_name(n.id) if isinstance(n.ctx, ast.Load) else n.id
         if isinstance(n, ast.Call) and _is_len_s(n):
             return "#s"
         if isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name):
@@ -2957,15 +2909,21 @@ class Emitter:
         sep = "- " if isinstance(op, ast.Sub) and rhs.startswith("-") else OPS[type(op)]
         return lhs + sep + rhs
 
-    def block(self, ss, top=False, *, loop=False, tail=False):
+    def block(self, ss, top=False, *, loop=False, tail=False, before_else=False):
         rows = self._rows(ss, top, tail)
         bindings = self.scopes.pop()
+        # A colon body ending in a nested control can give the outer
+        # `else` to an inner `if`. A ternary's last operand can also
+        # consume `else` as a fallback. Close either body explicitly.
+        if before_else and ss and (isinstance(ss[-1], (ast.If, ast.While, *LOOPS))
+                                   or isinstance(getattr(ss[-1], "value", None), Tern)):
+            return " {" + " ".join(rows) + "}"
         if not top and len(ss) == 1 and not bindings:
-            # Only loops may take an unbraced nested control. An `else`
-            # always stays attached to the same `if` as in the tree.
-            if (isinstance(ss[0], (ast.Assign, ast.AugAssign, ast.Return, MinMaxAssign))
-                    or (loop and isinstance(ss[0], (ast.If, ast.While, ForRange,
-                                                    ByteFor, IndexedFor)))):
+            # Only loops can take an unbraced nested control. A leading
+            # `by` would be parsed as the stride of the loop header.
+            simple = isinstance(ss[0], (ast.Assign, ast.AugAssign, ast.Return, MinMaxAssign))
+            nested = loop and isinstance(ss[0], (ast.If, ast.While, *LOOPS))
+            if (simple or nested) and not (loop and re.match(r"by\b", rows[0])):
                 return " " + rows[0]
         if not top and tail and len(ss) > 1 and rows:
             # Tail-of-scope `:` body: runs to the end of the enclosing
@@ -3083,18 +3041,17 @@ class Emitter:
         if isinstance(n, ast.If):
             # A reduction test needs parentheses: its colon tail would
             # otherwise swallow the following statement (`return ...`).
-            test = self.expr(n.test)
-            if isinstance(n.test, Reduction):
-                test = "(" + test + ")"
-            row, rest = "if " + test + self.block(n.body, tail=tail), n.orelse
-            while len(rest) == 1 and isinstance(rest[0], ast.If):
-                inner = rest[0]
-                itest = self.expr(inner.test)
-                if isinstance(inner.test, Reduction):
-                    itest = "(" + itest + ")"
-                row += " else if " + itest + self.block(inner.body, tail=tail)
-                rest = inner.orelse
-            return row + (" else" + self.block(rest, tail=tail) if rest else "")
+            branches = []
+            while True:
+                test = self.expr(n.test)
+                if isinstance(n.test, Reduction):
+                    test = "(" + test + ")"
+                rest = n.orelse
+                branches.append("if " + test + self.block(n.body, tail=tail, before_else=bool(rest)))
+                if len(rest) != 1 or not isinstance(rest[0], ast.If):
+                    break
+                n = rest[0]
+            return " else ".join(branches) + (" else" + self.block(rest, tail=tail) if rest else "")
         if isinstance(n, ast.While):
             test = self.expr(n.test)
             if isinstance(n.test, Reduction):
@@ -3110,7 +3067,9 @@ class Emitter:
             return f"{self.expr(n.target)} {'min' if n.is_min else 'max'}={self.expr(n.value)}"
         if isinstance(n, ast.AugAssign):
             op = OPS[type(n.op)]
-            if op in ("+", "-") and _lit(n.value, 1):
+            # `comptime++ x` can start a compile-time expression.
+            if (op in ("+", "-") and _lit(n.value, 1)
+                    and not (isinstance(n.target, ast.Name) and n.target.id == "comptime")):
                 return self.expr(n.target) + op * 2
             return self.expr(n.target) + op + "=" + self.expr(n.value)
         if isinstance(n, ast.Assign):
@@ -3190,6 +3149,7 @@ def _initial_bindings(nodes):
 def _common_locals(arms):
     counts = collections.Counter()
     blocked = set(POSITIONS) if arms[0].numeric else ITER_NAMES.copy()
+    blocked.update(("min", "max"))  # `var min = ...` formats as an update.
     for arm in arms:
         blocked.update(arm.hoisted)
         for stmt in arm.nodes:
@@ -3501,10 +3461,11 @@ def _digit_result(loop, plan):
 
 
 def _divisibility(test):
+    # In a short body, `divides (name)` is a call to `divides`.
     if not (isinstance(test, ast.Compare) and len(test.ops) == 1
             and isinstance(test.ops[0], ast.Eq) and _lit(test.comparators[0], 0)
             and isinstance(test.left, ast.BinOp) and isinstance(test.left.op, ast.Mod)
-            and isinstance(test.left.left, ast.Name)):
+            and isinstance(test.left.left, ast.Name) and test.left.left.id not in CONTEXTUAL_NAMES):
         return None
     d = test.left.right
     if isinstance(d, ast.Name) or (_lit(d) and d.value >= 0):
@@ -4355,6 +4316,11 @@ class DispatchArm(Emitter):
                 text = prefix + " ".join(rows)
                 block = ":" + text if tail else " {" + text + "}"
             else:
+                # Braces end the implicit `for` header before a parallel
+                # assignment. Otherwise the formatter treats the comma
+                # as part of an indexed loop binding.
+                if tail and keyword == "for" and _rotation(body, self.nodes) is not None:
+                    tail = False
                 block = self.block(body, loop=True, tail=tail)
         finally:
             self.scopes.pop()
@@ -4379,11 +4345,11 @@ class DispatchArm(Emitter):
             head += " " + self._loop_head(clause)
         try:
             rem = isinstance(expr.op, ast.Mod)
-            op = " mod " if rem else " over "
+            op = "mod" if rem else "over"
             rhs = expr.right
             divisor = (self.moduli[rhs.value] if rem and _lit(rhs) and rhs.value in self.moduli
                        else self.expr(rhs))
-            return head + op + divisor + ":" + self.expr(expr.left.right)
+            return head + " " + _word_operand(op, divisor) + ":" + self.expr(expr.left.right)
         finally:
             if each:
                 self.implicit.pop()
@@ -4409,8 +4375,6 @@ class DispatchArm(Emitter):
             block = self.block(body, loop=True, tail=tail)
         finally:
             self.scopes.pop()
-        if block.startswith((" by=", " by+", " by-", " by*", " by/", " by%", " by ")):
-            block = " {" + block[1:] + "}"
         return header + block
 
     def _step_text(self, loop, plan):
@@ -4494,7 +4458,9 @@ class DispatchArm(Emitter):
                     if miss != "-1":
                         kind += f"({miss})"
                 binding = f"inout {name}" if name in self.scopes[0] else f"{name}={self.expr(decl.value)}"
-                head = f"{kind} {binding} {direction} {self.expr(bound)}"
+                limit = self.expr(bound)
+                condition = _word_operand("down", limit) if direction == "down" else "while " + limit
+                head = f"{kind} {binding} {condition}"
                 text = prefix + head + ":" + self.expr(test)
                 return text if kind.startswith("find") else self._flag(text)
             if any(n is st for st in self.nodes[-count+1:]):
@@ -4525,7 +4491,11 @@ class DispatchArm(Emitter):
             if (isinstance(step, ast.AugAssign) and isinstance(step.op, ast.FloorDiv)
                     and isinstance(step.target, ast.Name) and step.target.id == value.id
                     and _same_ast(step.value, divisor)):
-                return f"while {self.expr(value)}/={self.expr(divisor)} exactly"
+                # `exactly` requires one identifier or literal. The
+                # rendered divisor may be a byte alias or an inlined #s.
+                rhs = self.expr(divisor)
+                if _lit(divisor) or rhs.isidentifier():
+                    return f"while {self.expr(value)}/={rhs} exactly"
         if (tail and self.named_ret == "v" and len(self.nodes) >= 2 and n is self.nodes[-2]
                 and (id(n) in self.digits or isinstance(n, ast.While))
                 and any(st.targets[0].id == "v" and _lit(st.value, 0) for st in self.omit)
@@ -4546,7 +4516,7 @@ class DispatchArm(Emitter):
             while digit in names or self.declared(digit):
                 suffix += 1
                 digit = f"{stem}{suffix}"
-            clause = f"{stem}s{width} {digit}={source}"
+            clause = f"{stem}s{width} {digit}={_read_name(source)}"
             body = n.body[:-1]
             self.digit_reads = dict.fromkeys(reads, digit)
             try:
