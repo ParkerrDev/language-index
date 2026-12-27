@@ -164,6 +164,7 @@ Canonical rewrites (each is generic and rule-checked):
   destination names must already be bound. Reading the second one
   before the arithmetic is safe: it cannot trap, and the right-hand
   side cannot modify it. Both writes still follow the calculation.
+  Braces separate the assignment's comma from an implicit loop header.
 * A private reduction temporary used only in its own square becomes
   ``E.square()``. For a sum of two squares, the first multiplication
   must be proved safe before it can precede the second initializer.
@@ -376,7 +377,8 @@ Further checks for stores, byte loads and reductions:
 * A reduction can replace a single, unconditional accumulator load in
   the following ``return``. Earlier operands must be unable to trap or
   observe any store made by the loop. Later operands can read the final
-  values of the loop's other variables, except clause bindings.
+  values of the loop's other variables, except clause bindings. Keep
+  the result in a local when it contributes to a subscript.
 
 The driver borrows argv through ``ArgView`` to avoid copying text. An invalid
 or missing selector exits without output. A ``match`` before the argument
@@ -2221,16 +2223,17 @@ def _reduction_rewrite_once(ss, parameter):
             # A prefix assignment may feed another operand of the return.
             # That operand must still be evaluated after the reduction.
             written = _names(loop, ast.Store) | clause_vars
-            if _name_uses([ret], name) == (0, 1) \
-                    and _subst_first(ret.value, name, written):
+            # Inside brackets the short-line formatter treats a colon as
+            # a slice separator, even in a parenthesized reduction.
+            indexed = any(isinstance(node, ast.Subscript) and name in _names(node.slice)
+                          for node in _walk_nodes(ret.value))
+            if (not indexed and _name_uses([ret], name) == (0, 1)
+                    and _subst_first(ret.value, name, written)):
                 new_ret = ast.Return(_subst(ret.value, name, repl))
                 out = ss[:i] + [new_ret] + ss[i + 2:]
             else:
-                # Accumulator read several times in the return
-                # expression, or substitution would move its checked
-                # evaluation behind earlier/short-circuited return
-                # subexpressions: materialize it once at the loop
-                # position instead.
+                # Compute once at the original loop position, before
+                # any potentially trapping or conditional operands.
                 assign = ast.Assign(
                     targets=[ast.Name(id=name, ctx=ast.Store())], value=repl)
                 out = ss[:i] + [assign, ret] + ss[i + 2:]
@@ -2923,7 +2926,11 @@ class Emitter:
             # `by` would be parsed as the stride of the loop header.
             simple = isinstance(ss[0], (ast.Assign, ast.AugAssign, ast.Return, MinMaxAssign))
             nested = loop and isinstance(ss[0], (ast.If, ast.While, *LOOPS))
-            if (simple or nested) and not (loop and re.match(r"by\b", rows[0])):
+            # In `if d divides n max=x` or `if n in 0..hi min=x`,
+            # the assignment can look like an update to the preceding
+            # operand. Close the header before assigning a local min/max.
+            if ((simple or nested) and not rows[0].startswith(("min=", "max="))
+                    and not (loop and re.match(r"by\b", rows[0]))):
                 return " " + rows[0]
         if not top and tail and len(ss) > 1 and rows:
             # Tail-of-scope `:` body: runs to the end of the enclosing
@@ -3357,6 +3364,22 @@ def _rotation(ss, root):
             or not _is_pure(tmp.value, set(), t) or _name_uses(root, t) != (1, 1)):
         return None
     return Rotation(a, b, tmp.value)
+
+
+def _rotation_tail(body, root):
+    """Can this tail emit a parallel assignment before a closing brace?
+
+    After a `for` or `steps` colon the formatter can still treat the
+    first comma as part of an indexed loop binding. Follow nested tail
+    blocks because a conditional can share the same closing delimiter.
+    """
+    if not body:
+        return False
+    last = body[-1]
+    if isinstance(last, (ast.If, ast.While, *LOOPS)):
+        return (_rotation_tail(last.body, root) or
+                isinstance(last, ast.If) and _rotation_tail(last.orelse, root))
+    return _rotation(body, root) is not None
 
 
 def _guarded_truth(nodes):
@@ -4316,10 +4339,7 @@ class DispatchArm(Emitter):
                 text = prefix + " ".join(rows)
                 block = ":" + text if tail else " {" + text + "}"
             else:
-                # Braces end the implicit `for` header before a parallel
-                # assignment. Otherwise the formatter treats the comma
-                # as part of an indexed loop binding.
-                if tail and keyword == "for" and _rotation(body, self.nodes) is not None:
+                if tail and keyword == "for" and _rotation_tail(body, self.nodes):
                     tail = False
                 block = self.block(body, loop=True, tail=tail)
         finally:
@@ -4396,9 +4416,11 @@ class DispatchArm(Emitter):
             header += " while " + self.expr(loop.test)
             if len(loop.body) == 1:
                 return header
-            rows = self._rows(loop.body[:-1], False, tail=True)
+            body = loop.body[:-1]
+            rows = self._rows(body, False, tail=True)
             self.scopes.pop()
-            return header + ":" + " ".join(rows)
+            text = " ".join(rows)
+            return header + (" {" + text + "}" if _rotation_tail(body, self.nodes) else ":" + text)
         finally:
             self.scopes.pop()
             del self.implicit[outer:]
@@ -4520,6 +4542,8 @@ class DispatchArm(Emitter):
             body = n.body[:-1]
             self.digit_reads = dict.fromkeys(reads, digit)
             try:
+                if tail and source == self.digit_source and _rotation_tail(body, self.nodes):
+                    tail = False
                 block = self.block(body, loop=True, tail=tail)
                 if block.startswith((":", " {")):
                     self.digit_uses.add(source)
