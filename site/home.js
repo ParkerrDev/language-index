@@ -53,7 +53,7 @@
   const keepLook = () => { try { localStorage.setItem("look", JSON.stringify(look)); } catch {} };
 
   // What is shown is part of the address, so the address bar and every copied link reopen the same view.
-  const axisKeys = ["index", "speed", "memory", "code", "startup"];
+  const axisKeys = ["index", "speed", "memory", "code", "startup", "build", "buildMemory", "cpu"];
   const state = {
     m: query.get("m"),
     y: axisKeys.includes(query.get("y")) ? query.get("y") : "speed",
@@ -100,30 +100,111 @@
     return el("label", { class: "opt" }, el("span", { text }), input);
   }
 
-  // Three leaders ------------------------------------------------------------
+  // All small charts use the same language selection as the full ranking.
+  function compactChart(box, m, source) {
+    const reference = source.find(r => r.lang === base);
+    const shown = chart(box, source.filter(r => picked.has(r.lang)), m, {
+      limit: 10, base: reference.v, ceiling: m.overall || m.points ? 100 : null,
+    });
+    for (const link of box.querySelectorAll(".col")) link.setAttribute("aria-label", link.title);
+    return shown;
+  }
+
+  const shortValue = new Intl.NumberFormat("en-US", { notation: "compact", maximumSignificantDigits: 3 });
+  const cost = (key, label, unit, get) => ({
+    key, label, unit, get, score: against,
+    text: value => shortValue.format(value),
+    describe: value => value.toLocaleString("en-US", { maximumSignificantDigits: 5 }) + " " + unit,
+  });
+  const buildCosts = [
+    ["build", "Build"], ["clean", "Build + test"], ["pair", "Parallel builds"], ["edit", "After edit"],
+  ].flatMap(([key, title]) => ["time", "CPU", "peak"].map((suffix, i) =>
+    cost(key + i, title + " " + suffix, i === 2 ? "MiB" : "ms", (_, r) => {
+      if (i && r.partial.includes(key === "build" ? "project" : key)) return null;
+      return r[key] ? r[key][i] / (i === 2 ? 1024 : 1) : null;
+    })));
+  const runtimeCosts = [
+    cost("wall", "Run time", "µs", l => l.m[0] * 1000),
+    cost("cpu", "CPU time", "µs", l => l.m[1] * 1000),
+    cost("rss", "Peak memory", "KiB", l => l.m[2]),
+    cost("start", "Startup", "µs", l => l.st * 1000),
+  ];
+  const component = key => ({
+    key, label: ({ strictness: "Strictness", repeatability: "Reproducible builds", safety: "Safety checks",
+      diagnostics: "Diagnostics" })[key] || study.labels[key], points: true, get: (_, r) => r.partial?.includes(key) ? null : r.parts[key],
+    score: v => v, text: fmt.score, describe: v => fmt.score(v) + " points",
+  });
+  const panels = [
+    ["Compiler", "Development", buildCosts],
+    ["Runtime", "Execution", runtimeCosts],
+    ["Checks", "Checks", []],
+  ];
+  const selected = new Map();
+  function metricPanel([title, group, costs]) {
+    const category = scores.find(m => m.label === group);
+    const options = [category, ...costs, ...study.groups[group].map(component)];
+    const select = el("select", { "aria-label": title + " measure" });
+    select.append(new Option("Score", category.key));
+    for (const [label, entries] of [["Measurements", costs], ["Scores", options.filter(m => m.points)]]) {
+      if (!entries.length) continue;
+      const group = el("optgroup", { label });
+      for (const m of entries) group.append(new Option(m.key === "startup" ? "Startup score" : m.label, m.key));
+      select.append(group);
+    }
+    select.value = selected.get(group) || category.key;
+    const box = el("div", { class: "scroller" });
+    const note = el("p", { class: "sub", "aria-live": "polite" });
+    function show() {
+      const m = options.find(o => o.key === select.value);
+      selected.set(group, m.key);
+      if (m === category) {
+        compactChart(box, m, chartRows(m));
+        note.textContent = {
+          Development: "Builds, tests and edits",
+          Execution: "Runtime, CPU, memory and startup",
+          Checks: "Safety, diagnostics, strictness and proofs",
+        }[group];
+        return;
+      }
+      const source = m.points && device === "all" ? study.aggregate : study.hosts.workstation;
+      const rows = langs.filter(l => source[l.n]).map(lang => ({ lang, v: m.get(lang, source[lang.n]) }))
+        .filter(r => Number.isFinite(r.v));
+      const measured = rows.filter(r => picked.has(r.lang));
+      const detail = m.points ? "Points out of 100" : m.unit + " · Lower is better";
+      note.textContent = detail + " · " + measured.length + " of " + picked.count() + " measured";
+      if (!measured.length || !rows.some(r => r.lang === base)) {
+        box.replaceChildren(el("p", { class: "blank", text: "No results for this selection." }));
+        return;
+      }
+      const top = compactChart(box, m, rows);
+      const ties = measured.filter(r => r.v === top[0].v).length;
+      if (ties > 1) note.textContent += " · " + ties + " tied for first";
+    }
+    select.addEventListener("change", show);
+    show();
+    return el("div", { class: "panel" }, el("div", { class: "metric-head" },
+      el("h2", { text: title }), select), note, box);
+  }
+
   function highlights(classic) {
     const ranking = classic ? measures[0] : scores[0];
-    const top = chart($("leaders"), chartRows(ranking), ranking, { limit: 10, ceiling: 100 });
-    $("leaders-title").textContent = "Top " + top.length + " · " + ranking.title;
-    $("leaders-note").textContent = classic ? "Speed, memory and source tokens" : ranking.note;
-    for (const link of $("leaders").querySelectorAll(".col")) link.setAttribute("aria-label", link.title);
-
-    const cards = classic ? [
-      [measures[1], "Fastest", "Milliseconds per CLI run"],
-      [measures[2], "Lowest peak memory", "Peak MiB per CLI run"],
-      [measures[3], "Fewest tokens", "Source tokens per CLI program"],
-    ] : [
-      [scores.find(m => m.key === "development"), "Development", "Builds, tests and edits"],
-      [scores.find(m => m.key === "execution"), "Execution", "Runtime, CPU and memory"],
-      [scores.find(m => m.key === "checks"), "Checks", "Safety, diagnostics and proofs"],
-    ];
-    $("highlights").replaceChildren(...cards.map(([m, title, note]) => {
+    const top = compactChart($("leaders"), ranking, chartRows(ranking));
+    $("leaders-title").textContent = top.length ? "Top " + top.length + " · " + ranking.title : ranking.title;
+    $("leaders-note").textContent = classic ? "Speed, memory and source tokens" : "Stripes show credit for missing tests";
+    const cards = [
+      [{ ...measures[1], text: v => shortValue.format(v[4] * 1000), describe: v => +(v[4] * 1000).toFixed(2) + " µs" },
+        "Speed", "Microseconds per CLI run"],
+      [{ ...measures[2], text: v => shortValue.format(v[5]), describe: v => fmt.tok(v[5]) + " KiB" },
+        "Memory", "Peak KiB per CLI run"],
+      [measures[3], "Code size", "Source tokens per CLI program"],
+    ].map(([m, title, note]) => {
       const box = el("div", { class: "scroller" });
-      chart(box, chartRows(m), m, { limit: 10 });
-      return el("div", { class: "panel" },
-        el("h2", {}, el("i", { class: "dot" }), title),
+      compactChart(box, m, all);
+      return el("div", { class: "panel" }, el("h2", { text: title }),
         el("p", { class: "sub", text: note }), box);
-    }));
+    });
+    $("highlights").hidden = !picked.count();
+    $("highlights").replaceChildren(...cards, ...(classic ? [] : panels.map(metricPanel)));
   }
 
   // Every language ------------------------------------------------------------
@@ -266,17 +347,24 @@
 
   // Pareto frontier ---------------------------------------------------------------
   (() => {
+    const build = l => study.hosts.workstation[l.n];
+    const milliseconds = v => v < 1 ? +(v * 1000).toFixed(2) + " µs" : fmt.ms(v);
     const axes = [
-      { key: "index", label: "Index", long: "CLI index", up: true, get: l => l.x[0], text: v => fmt.score(v) },
-      { key: "speed", label: "Speed", long: "Time per run (ms, log scale)", log: true, get: l => l.m[0], text: v => fmt.ms(v) },
-      { key: "memory", label: "Memory", long: "Peak memory (MB, log scale)", log: true, get: l => l.m[2] / 1024, text: v => fmt.mem(v * 1024) },
-      { key: "code", label: "Code size", long: "Source tokens per CLI program", get: l => l.m[3], text: v => fmt.tok(v) + " tokens" },
-      { key: "startup", label: "Startup", long: "Startup (ms, log scale)", log: true, get: l => l.st, text: v => fmt.ms(v) },
+      { key: "index", label: "Index", long: "CLI index", up: true, get: l => l.x[0], text: fmt.score },
+      { key: "speed", label: "Speed", long: "Run time (ms, log)", log: true, get: l => l.m[0], text: milliseconds },
+      { key: "cpu", label: "CPU time", long: "CPU time (ms, log)", log: true, get: l => l.m[1], text: milliseconds },
+      { key: "memory", label: "Memory", long: "Peak memory (MiB, log)", log: true, get: l => l.m[2] / 1024, text: v => v < 1 ? fmt.tok(v * 1024) + " KiB" : fmt.mbn(v * 1024) + " MiB" },
+      { key: "code", label: "Code size", long: "Tokens per CLI program", get: l => l.m[3], text: v => fmt.tok(v) + " tokens" },
+      { key: "startup", label: "Startup", long: "Startup (ms, log)", log: true, get: l => l.st, text: milliseconds },
+      { key: "build", label: "Build time", long: "Build time (ms, log)", log: true, get: l => build(l).build?.[0], text: milliseconds },
+      { key: "buildMemory", label: "Build memory", long: "Build peak (MiB, log)", log: true,
+        get: l => build(l).partial.includes("project") ? null : build(l).build?.[2] / 1024, text: v => v < 1 ? fmt.tok(v * 1024) + " KiB" : fmt.mbn(v * 1024) + " MiB" },
     ];
     const axis = key => axes.find(a => a.key === key);
     const three = ["speed", "memory", "code"].map(axis);
     const tidy = v => Number(v.toPrecision(3)).toLocaleString("en-US");
-    const W = 1000, H = 460, pad = { l: 60, r: 26, t: 30, b: 46 };
+    const full = { W: 1000, H: 460, pad: { l: 60, r: 26, t: 30, b: 46 } };
+    const small = { W: 340, H: 198, pad: { l: 42, r: 21, t: 26, b: 42 } };
     let scene = null;
 
     // Round numbers along an axis: 1, 2 and 5 in each decade on a log axis, and only the decades when those crowd.
@@ -296,8 +384,8 @@
       return out;
     }
 
-    function plan(list) {
-      const ax = axis(state.x), ay = axis(state.y);
+    function plan(list, ax, ay, preview = false) {
+      const { W, H, pad } = preview ? small : full;
       const ruler = (a, from, to) => {
         const at = v => a.log ? Math.log10(v) : v;
         const vs = list.map(l => at(a.get(l))), min = Math.min(...vs), max = Math.max(...vs);
@@ -318,27 +406,28 @@
       texts.push({ x: W - pad.r, y: H - 6, text: ax.long, anchor: "end" }, { x: pad.l, y: 14, text: ay.long, anchor: "start" });
 
       // A language is on the frontier when no other is at least as good on every measure and better on one.
-      const overall = state.front === "all", dims = overall ? three : [ax, ay];
+      const overall = !preview && state.front === "all", dims = overall ? three : [ax, ay];
       const gain = (d, p, q) => d.up ? d.get(p) - d.get(q) : d.get(q) - d.get(p);
       const front = new Set(list.filter(p => !list.some(q => q !== p && dims.every(d => gain(d, q, p) >= 0) && dims.some(d => gain(d, q, p) > 0))));
       const points = list.map(l => ({ l, x: sx.of(ax.get(l)), y: sy.of(ay.get(l)), front: front.has(l), ring: overall && front.has(l), dim: overall && !front.has(l) }))
         .sort((a, b) => a.front - b.front);
       const line = overall ? null : points.filter(p => p.front).sort((a, b) => a.x - b.x).map(p => [p.x, p.y]);
 
-      // Names go where they cover no logo and no other name. Frontier names are always written.
+      if (preview) return { W, H, lines, texts, line, points, ax, ay };
+
+      // Skip crowded labels. The list below the plot always names every frontier entry.
       const every = look.names === "all";
       const want = look.names === "none" ? [] : points.filter(p => every || p.front || p.l === base)
         .sort((a, b) => (b.front - a.front) || a.l.r - b.l.r);
-      const taken = (every ? points : want).map(p => [p.x - 10, p.y - 10, p.x + 10, p.y + 10]);
+      const taken = points.map(p => [p.x - 10, p.y - 10, p.x + 10, p.y + 10]);
       const labels = [];
       for (const p of want) {
         const w = p.l.n.length * 6.4 + 4;
         const spots = [[12, -4, "start"], [12, 14, "start"], [-12, -4, "end"], [-12, 14, "end"], [0, -14, "middle"], [0, 24, "middle"]].map(([dx, dy, anchor]) => {
           const x = p.x + dx, y = p.y + dy, left = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
           return { x, y, anchor, box: [left, y - 10, left + w, y + 3] };
-        }).filter(s => s.box[0] >= pad.l - 40 && s.box[2] <= W - 2 && s.box[1] >= 0 && s.box[3] <= H - pad.b);
-        const free = spots.find(s => !taken.some(b => s.box[0] < b[2] && s.box[2] > b[0] && s.box[1] < b[3] && s.box[3] > b[1]));
-        const spot = free || (!every && (p.front || p.l === base) ? spots[0] : null);
+        }).filter(s => s.box[0] >= pad.l && s.box[2] <= W - 2 && s.box[1] >= pad.t && s.box[3] <= H - pad.b);
+        const spot = spots.find(s => !taken.some(b => s.box[0] < b[2] && s.box[2] > b[0] && s.box[1] < b[3] && s.box[3] > b[1]));
         if (!spot) continue;
         taken.push(spot.box);
         labels.push({ x: spot.x, y: spot.y, text: p.l.n, anchor: spot.anchor });
@@ -349,7 +438,8 @@
     const title = () => `${axis(state.y).label} against ${axis(state.x).label.toLowerCase()}`;
     const note = () => {
       const { ax, ay, count } = scene;
-      const where = `${ay.up ? "Up" : "Down"} and ${ax.up ? "right" : "left"} is better.`;
+      const where = `${scene.points.length} measured. ${ay.up ? "Up" : "Down"} and ${ax.up ? "right" : "left"} is better.`;
+      if (scene.points.length === 1) return where;
       if (count === 1) return `${where} ${scene.points.find(p => p.front).l.n} alone is unbeaten on ${state.front === "all" ? "speed, memory and code size together" : "both"}.`;
       return state.front === "all"
         ? `${where} Rings mark the ${count} languages no other entry beats on all three measures.`
@@ -358,24 +448,67 @@
     const ns = "http://www.w3.org/2000/svg";
     const s = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
 
+    function plotFrame(layout) {
+      const { W, H, ax, ay } = layout;
+      const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${ay.long} against ${ax.long}, one point per language` });
+      for (const [x1, y1, x2, y2] of layout.lines) svg.append(s("line", { class: "grid", x1, y1, x2, y2 }));
+      for (const t of layout.texts) svg.append(s("text", { x: t.x, y: t.y, "text-anchor": t.anchor }, t.text));
+      if (layout.line?.length > 1) svg.append(s("polyline", { class: "front", points: layout.line.map(p => p.join(",")).join(" ") }));
+      return svg;
+    }
+
+    const pairs = [["speed", "memory"], ["speed", "code"], ["memory", "code"],
+      ["speed", "startup"], ["speed", "build"], ["buildMemory", "build"]];
+    const eligible = (x, y) => picked.list().filter(l => x.get(l) > 0 && y.get(l) > 0);
+    function previews() {
+      $("pareto").hidden = !picked.count();
+      $("frontiers").replaceChildren(...pairs.map(([y, x]) => {
+        const ax = axis(x), ay = axis(y);
+        const title = ay.label + " vs " + ax.label.toLowerCase();
+        const list = eligible(ax, ay);
+        if (!list.length) return el("div", { class: "panel" }, el("h3", { text: title }),
+          el("p", { class: "sub", text: "No paired results for this selection." }));
+        const layout = plan(list, ax, ay, true);
+        const svg = plotFrame(layout);
+        const names = [];
+        for (const p of layout.points) {
+          const dot = s("circle", { cx: p.x, cy: p.y, r: p.front ? 5 : 3,
+            fill: p.l.c || "var(--neutral)", class: p.front ? "unbeaten" : "peer" });
+          dot.append(s("title", {}, [p.l.n, ay.text(ay.get(p.l)), ax.text(ax.get(p.l))].join(" · ")));
+          svg.append(dot);
+          if (p.front) names.push(p.l.n);
+        }
+        const open = () => {
+          state.x = selects.x.value = x;
+          state.y = selects.y.value = y;
+          setMode("two");
+          location.hash = "frontier-panel";
+          $("frontier-panel").focus({ preventScroll: true });
+        };
+        const leaders = names.join(", ");
+        return el("button", { class: "panel plot preview", type: "button", onclick: open,
+          "aria-label": "Explore " + title + ". On the frontier, " + leaders },
+          el("span", { class: "metric-head" }, title, el("span", { class: "expand", text: "Explore" })),
+          el("span", { class: "sub", text: list.length + " measured · " + leaders, title: leaders }), svg);
+      }));
+    }
+
     function paint() {
-      const list = picked.list().filter(l => [state.x, state.y].every(k => axis(k).get(l) > 0));
+      $("frontier-list").replaceChildren();
+      const list = eligible(axis(state.x), axis(state.y));
       if (!list.length) {
         scene = null;
         $("frontier-title").textContent = title();
-        $("frontier-note").textContent = "";
-        $("frontier").replaceChildren(el("p", { class: "blank" }, "No languages are selected. ",
+        $("frontier-note").textContent = picked.count() ? "No paired results for this selection." : "";
+        $("frontier").replaceChildren(el("p", { class: "blank" }, picked.count() ? "" : "No languages are selected. ",
           el("button", { class: "linkish", type: "button", text: "Show all", onclick: () => picked.set(() => true) })));
         return;
       }
-      scene = plan(list);
-      const { ax, ay } = scene;
+      scene = plan(list, axis(state.x), axis(state.y));
+      const { W, H, ax, ay } = scene;
       $("frontier-title").textContent = title();
       $("frontier-note").textContent = note();
-      const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${ay.long} against ${ax.long}, one point per language` });
-      for (const [x1, y1, x2, y2] of scene.lines) svg.append(s("line", { class: "grid", x1, y1, x2, y2 }));
-      for (const t of scene.texts) svg.append(s("text", { x: t.x, y: t.y, "text-anchor": t.anchor }, t.text));
-      if (scene.line && scene.line.length > 1) svg.append(s("polyline", { class: "front", points: scene.line.map(p => p.join(",")).join(" ") }));
+      const svg = plotFrame(scene);
       const tip = el("div", { class: "tip", hidden: true });
       for (const p of scene.points) {
         const l = p.l, words = `${l.n} · ${ay.text(ay.get(l))} · ${ax.text(ax.get(l))}`;
@@ -386,8 +519,11 @@
           tip.hidden = false;
           tip.textContent = words;
           const box = svg.getBoundingClientRect();
-          tip.style.left = p.x / W * box.width + "px";
-          tip.style.top = p.y / H * box.height + "px";
+          const plot = $("frontier");
+          const half = tip.offsetWidth / 2;
+          const x = Math.max(half, Math.min(plot.clientWidth - half, p.x / W * box.width - plot.scrollLeft));
+          tip.style.left = x + plot.scrollLeft + "px";
+          tip.style.top = Math.max(tip.offsetHeight + 12, p.y / H * box.height) + "px";
         };
         a.addEventListener("mouseenter", show);
         a.addEventListener("focus", show);
@@ -397,6 +533,13 @@
       }
       for (const t of scene.labels) svg.append(s("text", { class: "lab", x: t.x, y: t.y, "text-anchor": t.anchor }, t.text));
       $("frontier").replaceChildren(svg, tip);
+      $("frontier").scrollLeft = 0;
+      for (const { l, front } of scene.points) {
+        if (!front) continue;
+        const values = [ay, ax].map(a => a.text(a.get(l))).join(" · ");
+        $("frontier-list").append(el("a", { href: root + "languages/" + l.s + "/" },
+          logo(l), l.n, el("span", { text: values })));
+      }
     }
 
     // Choosing the measure the other axis already shows swaps the two axes.
@@ -411,7 +554,13 @@
         paint(); sync();
       });
     }
-    tabs($("front-mode"), [{ key: "two", label: "This chart" }, { key: "all", label: "All CLI measures" }], state.front, m => { state.front = m.key; paint(); sync(); });
+    function setMode(key) {
+      state.front = key;
+      const modes = [{ key: "two", label: "This chart" }, { key: "all", label: "All CLI measures" }];
+      tabs($("front-mode"), modes, key, m => { state.front = m.key; paint(); sync(); });
+      paint();
+      sync();
+    }
     LI.selector($("frontier-select"));
     $("frontier-tools").append(
       settings(() => {
@@ -429,14 +578,16 @@
         if (!scene) return null;
         const { ax, ay } = scene;
         LI.csv(named(`${state.y}-against-${state.x}`) + ".csv", ["language", ay.key, ax.key, "on_frontier"],
-          scene.points.slice().sort((a, b) => a.l.r - b.l.r).map(p => [p.l.n, +ay.get(p.l).toFixed(3), +ax.get(p.l).toFixed(3), p.front ? "yes" : "no"]));
+          scene.points.slice().sort((a, b) => a.l.r - b.l.r).map(p => [p.l.n, ay.get(p.l), ax.get(p.l), p.front ? "yes" : "no"]));
         return "Data saved";
       }));
+    picked.watch(previews);
+    previews();
     picked.watch(paint);
-    paint();
+    setMode(state.front);
   })();
 
-  picked.watch(() => { draw(); sync(); });
+  picked.watch(() => { highlights(!measure.overall); draw(); sync(); });
 
   // Not measured ----------------------------------------------------------------
   const groups = new Map();

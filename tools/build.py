@@ -294,11 +294,13 @@ class Builder:
 <div>
 <p class="snapshot">Edition {s["edition"]} · {self.snapshot()}</p>
 <h1>Which language should your agent write?</h1>
-</div>
-<div>
 <p class="lede">We tested {s["languages"]} languages on <a href="programs/">{s["shared"]} programs</a>. Scores cover builds, startup, runtime, CPU, memory, source tokens and compiler checks.</p>
 <p class="actions"><button class="btn primary" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
 </div>
+<figure class="panel leaders" aria-labelledby="leaders-title">
+<figcaption><a href="#overall" id="leaders-title">Top scores</a><span class="sub" id="leaders-note"></span></figcaption>
+<div id="leaders"></div>
+</figure>
 </div>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
@@ -315,7 +317,7 @@ class Builder:
 <div class="panel-head">
 <div class="chart-heading">
 <h2 id="chart-title">Overall score</h2>
-<p class="sub"><span id="chart-note"></span> <a href="#overall">Full table</a></p>
+<p class="sub"><span id="chart-note"></span> <a href="#pareto">Pareto charts</a> · <a href="#overall">Full table</a></p>
 </div>
 <div class="seg" id="index-mode" role="group" aria-label="Benchmark">
 <label><input type="radio" name="index" value="overall" checked>Overall v{s["studyVersion"]}</label>
@@ -328,11 +330,12 @@ class Builder:
 </div>
 <div class="scroller" id="chart" tabindex="0" aria-label="Languages ranked by score. Scroll sideways." aria-describedby="chart-note"></div>
 </section>
-<figure class="panel leaders" aria-labelledby="leaders-title">
-<figcaption><a href="#overall" id="leaders-title">Top scores</a><span class="sub" id="leaders-note"></span></figcaption>
-<div id="leaders"></div>
-</figure>
 <section class="trio" id="highlights" aria-label="Leaders by measure"></section>
+<section id="pareto" aria-labelledby="pareto-title">
+<h2 id="pareto-title">Pareto frontiers</h2>
+<p class="sub">Lower and farther left is better. At a circled point, improving one measure means giving up ground on the other.</p>
+<div class="trio" id="frontiers"></div>
+</section>
 <section class="panel workflow" id="overall">
 <div class="panel-head">
 <div><h2><span id="board-title">Overall leaderboard</span> <a id="board-version" class="version" href="method/#overall" aria-label="Scoring method v{s["studyVersion"]}">v{s["studyVersion"]}</a></h2>
@@ -364,7 +367,8 @@ class Builder:
 <div class="duo" id="versus-rows"></div>
 <p class="sub more"><a id="versus-more" href="compare/">Compare programs and source code</a></p>
 </section>
-<section class="panel" id="frontier-panel">
+</section>
+<section class="panel" id="frontier-panel" tabindex="-1">
 <div class="panel-head">
 <div><h2><span id="frontier-title"></span></h2><p class="sub" id="frontier-note"></p></div>
 </div>
@@ -376,7 +380,8 @@ class Builder:
 <div class="kit" id="frontier-tools"></div>
 </div>
 <div id="frontier" class="plot"></div>
-</section>
+<div id="frontier-list"></div>
+<a class="sub" href="#pareto">Back to Pareto charts</a>
 </section>
 <section class="notes">
 <details id="not-measured"><summary>{len(self.data["excluded"])} languages from agentlanguages.dev were not measured</summary><div id="excluded"></div></details>

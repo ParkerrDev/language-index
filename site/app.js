@@ -70,7 +70,7 @@ const LI = (() => {
         class: "col" + (lang.n === "C" && !measure.overall ? " base" : ""),
         href: root + "languages/" + lang.s + "/" + (measure.overall ? "#overall" : ""),
         style: `--h:${(100 * s / top).toFixed(2)}` + (lang.c ? `;--c:${lang.c}` : ""),
-        title: measure.overall ? `${lang.n} · ${s.toFixed(2)} points · ${+v.coverage.toFixed(1)}% measured`
+        title: measure.describe ? lang.n + " · " + measure.describe(v) : measure.overall ? `${lang.n} · ${s.toFixed(2)} points · ${+v.coverage.toFixed(1)}% measured`
           : `${lang.n}: ${measure.text(v)}` + (measure.key === "index" ? "" : ` (score ${fmt.score(s)})`),
         onclick: opts.pick ? e => { e.preventDefault(); opts.pick(lang); } : null,
       },

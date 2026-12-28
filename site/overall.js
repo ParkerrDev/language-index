@@ -29,7 +29,7 @@
     cli: ["Classic CLI", "Speed, peak memory and source tokens count equally. Startup is separate."],
   };
   const legacy = location.hash === "#board-panel" || location.hash === "#board";
-  const classicPanels = ["#cli", "#frontier-panel", "#versus-panel"];
+  const classicPanels = ["#cli", "#versus-panel"];
   const classicLink = classicPanels.includes(location.hash)
     || ["index", "speed", "memory", "code", "startup"].includes(query.get("m"));
   let view = Object.hasOwn(views, query.get("view")) ? query.get("view") :
@@ -39,7 +39,7 @@
   let expanded = data.langs.find(l => l.s === query.get("detail"))?.n;
   const column = (label, get, format = fmtScore, low = false, unit = "") => ({ label, get, format, low, unit });
   const component = k => ({ ...column(label(k), r => r.parts[k]), hint: study.weights[k] + "%", key: k });
-  const cost = (text, key, i) => column(text, r => r.partial?.includes(key) && i ? null : r[key]?.[i],
+  const cost = (text, key, i) => column(text, r => r.partial?.includes(key === "build" ? "project" : key) && i ? null : r[key]?.[i],
     i === 2 ? memory : time, true, i === 2 ? "KiB" : "ms");
   const score = column("Score", r => r.score);
   const range = column("Score range", r => r.low, (v, r) => v === r.high ? fmtScore(v) : fmtScore(v) + " to " + fmtScore(r.high));
@@ -81,7 +81,10 @@
         cost("Build + tests", "project", 0), metrics.clean, cost("Clean CPU", "clean", 1),
         cost("Clean peak", "clean", 2), metrics.pair, metrics.cpu, metrics.memory, metrics.cores, metrics.edit,
         column("Pair elapsed", r => r.pairElapsed, time, true, "ms")];
-      case "runtime": return [...study.groups.Execution.map(component), ...study.groups.Source.map(component),
+      case "runtime": return [column("Run time", r => r.lang.m[0], time, true, "ms"),
+        column("CPU time", r => r.lang.m[1], time, true, "ms"), column("Peak memory", r => r.lang.m[2], memory, true, "KiB"),
+        column("Startup", r => r.lang.st, time, true, "ms"), column("Tokens per program", r => r.lang.m[3], fmt.tok, true),
+        ...study.groups.Execution.map(component), ...study.groups.Source.map(component),
         ...["o200k", "cl100k", "p50k"].map((name, i) => costTokens(name, i)),
         ...Object.keys(study.workloads).map(k => column(k.replaceAll("_", " "), r => r.runs?.[k][0], time, true, "ms"))];
       case "cli": return cliColumns();
