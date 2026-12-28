@@ -205,8 +205,6 @@ TERMINAL = ('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" 
             'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 4 4-4 4"/><path d="M12 16h7"/></svg>')
 PLUS = ('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" '
         'stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>')
-SEARCH = ('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" '
-          'stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>')
 THEME = ('<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" '
          'stroke-width="1.6"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>')
 
@@ -255,7 +253,7 @@ class Builder:
 <body data-root="{up}">
 <header class="top">
 <div class="wrap bar">
-<a class="brand" href="{up}">{MARK}<span>Agentic Language Index</span></a>
+<a class="brand" href="{up}">{MARK}<span>Agentic Language Index</span><span class="version">v{s["studyVersion"]}</span></a>
 <nav aria-label="Sections">{nav}</nav>
 <div class="tools">
 <label class="search"><span class="sr">Find a language</span><input id="find" type="search" placeholder="Find a language" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
@@ -269,7 +267,7 @@ class Builder:
 </main>
 <footer class="wrap foot">
 <p>Edition {s["edition"]} · {self.snapshot()} · {s["languages"]} languages · {s["shared"]} shared programs</p>
-<p>Run by the author of <a href="https://metal-lang.org/">Metal</a>, which is ranked here. Every program, input, answer and timing is public: <a href="{up}method/">method</a> · <a href="{REPO}">source</a>.</p>
+<p>Run by the author of <a href="https://metal-lang.org/">Metal</a>, which is ranked here. <a href="{up}method/">Method</a> · <a href="{REPO}">Source</a></p>
 </footer>
 {data}{tags}
 </body>
@@ -286,47 +284,57 @@ class Builder:
         order = [row["n"] for row in self.data["langs"]]
         kit = sorted(kit_names(), key=order.index)
         study = self.data["agentic"]
-        weights = " · ".join(f'{sum(study["weights"][k] for k in group)}% {title.lower()}'
-                             for title, group in study["groups"].items())
         body = f"""
-<section class="intro small overall-intro">
-<h1>Overall leaderboard</h1>
-<p class="lede">Compare the cost of building, checking and running code across {s["languages"]} languages.</p>
-<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span><span>{s["shared"]} shared programs</span><span>{len(study["hosts"])} of {len(study["devices"])} devices</span></p>
-</section>
-<section class="panel workflow flush" id="overall">
-<div class="panel-head"><div><h2 id="overall-title">Agentic Language Index</h2>
-<p class="sub">{weights} · <a href="method/#overall">How scoring works</a></p></div>
-<label class="select named"><span>Device</span><select id="overall-device"></select></label>
-<label class="select named" hidden><span>Compare</span><select id="device-metric"></select></label></div>
-<div class="toolbar">
-<div class="seg" id="overall-view" role="tablist" aria-label="Overall measures"></div>
-<div class="controls"><label class="search inline"><span class="sr">Filter overall results</span><input id="overall-search" type="search" placeholder="Filter languages" autocomplete="off" spellcheck="false"></label>
-<button id="overall-csv" type="button" class="btn">CSV</button></div></div>
-<p class="sub" id="overall-note"></p>
-<label class="sub" hidden><input id="device-single" type="checkbox"> Include languages measured on only one device</label>
-<div class="study-scroll builds" tabindex="0" role="region" aria-label="Overall results">
-<table class="board study-table" id="overall-table"><thead></thead><tbody></tbody></table></div>
-<p class="sub more" id="overall-status" role="status"></p>
-<p class="sub"><a href="development/">Application trials and diagnostics</a> · <a href="data/overall.json" download>All scores and components</a> · <a href="#cli">Historical CLI leaderboard</a></p>
-</section>
-<section id="workflow">
-<p class="actions"><a class="btn primary" href="compare/">Compare languages</a><button class="btn" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run CLI locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
+<section class="intro" id="workflow">
+<div class="overview">
+<div>
+<p class="snapshot">Edition {s["edition"]} · {self.snapshot()}</p>
+<h1>Which language should your agent write?</h1>
+<p class="lede">We tested {s["languages"]} languages on <a href="programs/">{s["shared"]} programs</a>. Scores include build time, runtime, CPU and memory use, source tokens and compiler checks.</p>
+<p class="actions"><button class="btn primary" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
+</div>
+<figure class="leaders">
+<figcaption><a href="#overall" id="leaders-title">Overall score</a><span>Stripes show points for missing tests</span></figcaption>
+<div id="leaders"></div>
+</figure>
+</div>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
-<div><h2>Run it on your machine</h2><p class="sub">{len(kit)} of the languages, from checksummed downloads, in about a minute.</p></div>
+<h2>Run on your machine</h2>
 <div class="seg" id="run-mode" role="tablist" aria-label="What to run"></div>
 </div>
+<p class="sub" id="native-note"><a href="development/overall.zip" download>Download overall.zip</a> and inspect the files. Use Linux or Apple silicon with Python 3.11 or later, <code>cc</code> and <code>gcc</code>. <a href="method/#native">Setup instructions</a></p>
 <div class="command"><code id="run-command" data-base="curl -fsSL {ORIGIN}/bench.py | python3 -I -">curl -fsSL {ORIGIN}/bench.py | python3 -I -</code><button class="btn" type="button" data-copy>Copy</button></div>
 <p class="sub" id="run-note"></p>
-<p class="sub">Linux x86-64 with Python 3.10 or later runs {E(", ".join(kit))}. macOS and other Linux CPUs run C and Python with a C compiler. Nothing is installed or uploaded: the results are saved in a new folder where you run it.</p>
-<p class="sub"><a href="bench.py">Read the installer</a> · <a href="{REPO}#run-the-benchmarks">More options</a> · <a href="method/#native">Run the overall benchmark locally</a></p>
+<p class="sub" id="kit-note" hidden>Linux x86-64 with Python 3.10 or later runs {E(", ".join(kit))}. macOS and other Linux CPUs run C and Python with a C compiler. The script saves results in a new folder. It installs nothing and uploads nothing. <a href="bench.py">Read the installer</a> · <a href="{REPO}#run-the-benchmarks">More options</a></p>
 </div>
 </section>
-<section class="intro small" id="cli"><h2>Command-line benchmarks</h2>
-<p class="sub">{s["languages"]} languages · {s["programs"]} small programs · {E(s["cpu"])} · One Linux machine</p>
-<p class="sub">The historical CLI score gives equal weight to run time, peak memory and code tokens. C scores 50. Builds and diagnostics appear in the development study.</p></section>
-<section class="trio" id="highlights" aria-label="Leaders by measure"></section>
+<section class="panel workflow" id="overall">
+<div class="panel-head">
+<div><h2>Overall leaderboard <a class="version" href="method/#overall" aria-label="Scoring method v{s["studyVersion"]}">v{s["studyVersion"]}</a></h2>
+<p class="sub" id="overall-note"></p></div>
+<a class="sub" href="method/#overall">Scoring</a>
+</div>
+<div class="toolbar">
+<div class="controls">
+<label class="select named"><span class="sr">Device</span><select id="overall-device"></select></label>
+<label class="select named"><span class="sr">Columns</span><select id="overall-view"></select></label>
+<label class="select named" hidden><span>Compare</span><select id="device-metric"></select></label>
+<label class="select named" hidden><span>Programs</span><select id="scope"></select></label>
+</div>
+<div class="controls"><label class="search inline"><span class="sr">Filter overall results</span><input id="overall-search" type="search" placeholder="Filter languages" autocomplete="off" spellcheck="false"></label>
+<div id="board-select" hidden></div>
+<button id="overall-csv" type="button" class="btn">CSV</button><div class="kit" id="board-tools"></div></div></div>
+<label class="sub" hidden><input id="device-single" type="checkbox"> Include languages measured on only one device</label>
+<div class="study-scroll builds" tabindex="0" role="region" aria-label="Overall results">
+<table class="board study-table" id="overall-table" aria-describedby="overall-note"><thead></thead><tbody></tbody></table></div>
+<div class="board-foot"><p class="sub" id="overall-status" role="status"></p>
+<p class="sub"><a href="development/">Application trials</a> · <a href="data/overall.json" download>Score data</a></p></div>
+</section>
+<section id="cli">
+<div class="panel-head"><div><h2>Command-line programs</h2>
+<p class="sub">{s["programs"]} programs on Strixy · {s["launches"]:,} timed runs · <a href="method/#cli">CLI scoring</a></p></div></div>
+<div class="trio" id="highlights"></div>
 <section class="panel" id="chart-panel">
 <div class="panel-head">
 <div><h2 id="chart-title">CLI index</h2><p id="chart-note" class="sub"></p></div>
@@ -337,16 +345,16 @@ class Builder:
 </section>
 <section class="panel" id="versus-panel">
 <div class="panel-head">
-<div><h2>Head to head</h2><p class="sub" id="versus-note"></p></div>
+<div><h2>CLI comparison</h2><p class="sub" id="versus-note"></p></div>
 <div class="kit" id="versus-tools"></div>
 </div>
 <div class="pick" id="versus-pick"></div>
 <div class="duo" id="versus-rows"></div>
-<p class="sub more"><a id="versus-more" href="compare/">Every kind of program and the code side by side</a></p>
+<p class="sub more"><a id="versus-more" href="compare/">Compare programs and source code</a></p>
 </section>
 <section class="panel" id="frontier-panel">
 <div class="panel-head">
-<div><h2>Pareto frontier: <span id="frontier-title"></span></h2><p class="sub" id="frontier-note"></p></div>
+<div><h2><span id="frontier-title"></span></h2><p class="sub" id="frontier-note"></p></div>
 </div>
 <div class="toolbar">
 <label class="select named"><span>Vertical</span><select id="axis-y"></select></label>
@@ -357,28 +365,18 @@ class Builder:
 </div>
 <div id="frontier" class="plot"></div>
 </section>
-<section class="panel" id="board-panel">
-<div class="panel-head">
-<div><h2>CLI leaderboard</h2><p class="sub" id="board-note"></p></div>
-</div>
-<div class="toolbar">
-<label class="search big"><span class="sr">Search the leaderboard</span>{SEARCH}<input id="filter" type="search" placeholder="Search languages: rust, go, zig" autocomplete="off" spellcheck="false"><span class="count" id="board-count" aria-live="polite"></span></label>
-<label class="select"><span class="sr">Programs</span><select id="scope"></select></label>
-<div id="board-select"></div>
-<div class="kit" id="board-tools"></div>
-</div>
-<div class="table-wrap"><table class="board" id="board"><thead></thead><tbody></tbody></table></div>
-<p class="blank" id="board-empty" hidden></p>
 </section>
 <section class="notes">
 <details id="not-measured"><summary>{len(self.data["excluded"])} languages from agentlanguages.dev were not measured</summary><div id="excluded"></div></details>
 </section>
 """
-        inline = dict(langs=self.data["langs"], summary=s, agentic=study, families=list(self.data["families"]),
+        applications = {role: {n: r["matched"] for n, r in host["rows"].items()}
+                        for role, host in self.data["development"]["hosts"].items()}
+        inline = dict(langs=self.data["langs"], summary=s, agentic=study, replays=applications, families=list(self.data["families"]),
                       programs=self.data["programs"], excluded=self.data["excluded"])
         return self.shell(
-            title="Overall leaderboard | Agentic Language Index",
-            description=f"Compare {s['languages']} languages on build time, parallel work, execution, tokens and compiler checks. See coverage and uncertainty by device.",
+            title=f"Overall leaderboard v{s['studyVersion']} | Agentic Language Index · Edition {s['edition']}",
+            description=f"Compare build times, runtime, memory, source tokens and compiler checks across {s['languages']} languages. See which tests each score includes.",
             body=body, depth=0, page="home", scripts=("shot.js", "home.js", "overall.js"), inline=inline)
 
     def workflow_panel(self, detail=False):
@@ -387,7 +385,7 @@ class Builder:
         href = "#scoring" if detail else "development/#scoring"
         return f"""
 <section class="panel workflow" id="workflow">
-<div class="panel-head"><div><h2>Development leaderboard</h2><p class="sub" id="host-info"></p></div>
+<div class="panel-head"><div><h2>Application measurements</h2><p class="sub" id="host-info"></p></div>
 <label class="select named"><span>Device</span><select id="host-select"></select></label></div>
 <div class="toolbar">
 <div class="seg" id="work-view" role="tablist" aria-label="Results"></div>
@@ -395,7 +393,7 @@ class Builder:
 <a class="sub" href="{href}">How scoring works</a></div>
 <p class="sub" id="work-note" aria-live="polite"></p>
 <div class="study-scroll" tabindex="0" role="region" aria-label="Development results">
-<table class="board study-table" id="work-results"><thead></thead><tbody></tbody></table></div>
+<table class="board study-table trials" id="work-results"><thead></thead><tbody></tbody></table></div>
 <p class="sub more" id="work-coverage"></p></section>"""
 
     def development(self):
@@ -405,12 +403,10 @@ class Builder:
         builds = f'../data/builds/{s["edition"]}.json'
         rubric = (SITE / "development.html").read_text()
         rubric = rubric.replace("{{source}}", source).replace("{{raw}}", raw).replace("{{builds}}", builds)
-        rubric = rubric.replace("{{weights}}", " · ".join(
-            f'{E(k.capitalize())} {v}%' for k, v in dev["weights"].items()))
         body = f"""
 <section class="intro small">
-<h1>From edit to answer</h1>
-<p class="lede">See how long one change takes, what happens with two simultaneous builds and which mistakes the tools catch.</p>
+<h1>Builds and edits</h1>
+<p class="lede">How long does a rebuild take when two copies of the same project change at once?</p>
 <p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span>
 <span>{len(dev["counts"])} application ports</span><span>{len(dev["hosts"])} of {len(dev["labels"])} devices</span></p>
 </section>{self.workflow_panel(True)}
@@ -419,9 +415,9 @@ class Builder:
 <p class="sub">{s["languages"]} languages · {s["programs"]} programs per suite · {E(s["cpu"])}</p></div>
 <label class="search inline"><span class="sr">Filter builds</span><input type="search" id="filter-builds" placeholder="Filter languages"></label></div>
 <p class="sub">One release build per compiled language, timed alone. N/A means there was no separate step or a detached server hid its resource use. CPU time includes children the build waited for. Peak RSS is the largest process peak.</p>
-<p class="sub">Estimated total adds the build to one sequential test pass. It counts toward the <a href="../method/#overall">overall score</a> along with CPU and memory. The application and historical CLI scores stay separate.</p>
+<p class="sub">Estimated total adds the build to one sequential test pass. It counts toward the <a href="../method/#overall">overall score</a> along with CPU and memory.</p>
 <div class="study-scroll builds" tabindex="0" role="region" aria-label="Build costs">
-<table class="board study-table" id="build-results"><thead></thead><tbody></tbody></table></div>
+<table class="board study-table trials" id="build-results"><thead></thead><tbody></tbody></table></div>
 </section>{rubric}"""
         return self.shell(title="Development | Agentic Language Index",
                           description="Compare edit cycles, parallel builds, diagnostics and application costs by device.",
@@ -460,7 +456,7 @@ class Builder:
                        f'Pair {row["pair"][0]:,.2f} ms · {peak} · {row["coverage"]:.1f}% coverage<br>'
                        f'Broken edit {verdict} at {probe["stage"]} in {probe["cost"][0]:,.2f} ms · {at} · {symbol}</p>')
         return f"""
-<section class="panel" id="overall"><div class="panel-head"><div><h2>Overall results</h2>{builds}</div>
+<section class="panel" id="overall"><div class="panel-head"><div><h2>Overall results v{study["version"]}</h2>{builds}</div>
 <a class="sub" href="../../method/#overall">How scoring works</a></div>
 <div class="study-scroll" role="region" tabindex="0" aria-label="Overall score breakdown">
 <table class="plain"><thead><tr><th>Measure</th><th class="num">Weight</th>{columns}</tr></thead>
@@ -558,7 +554,7 @@ class Builder:
 
     def compare(self):
         body = """
-<section class="intro small"><h1>Compare languages</h1><p class="lede">Overall scores, builds and CLI performance on Strixy. <a href="../#overall">Compare devices</a></p></section>
+<section class="intro small"><h1>Compare languages</h1><p class="lede">Overall scores, builds and CLI performance on Strixy. <a href="../?view=devices#overall">Compare devices</a></p></section>
 <section class="pick" id="pick"></section>
 <section class="tiles duel" id="duel"></section>
 <p class="sub">Overlapping score ranges leave the order uncertain. Clean and paired builds use the new programs. The estimate adds one CLI build to one launch per original program. <a href="../method/#overall">How scoring works</a></p>
@@ -688,7 +684,7 @@ class Builder:
                          for role in study["hosts"])
         values = dict(languages=s["languages"], programs=s["programs"], families=s["families"], edition=s["edition"],
                       date=s["date"], launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
-                      weights=weight_list, changes=raw, fresh=len(study["workloads"]), cases=study["cases"],
+                      version=study["version"], weights=weight_list, changes=raw, fresh=len(study["workloads"]), cases=study["cases"],
                       repeats=study["repeats"], apps=len(self.data["development"]["counts"]), extra=f'{s["extra"]:,}',
                       workloads="".join(f"<li>{E(title)}</li>" for title in study["workloads"].values()),
                       cpu=E(s["cpu"]), risks=E(risks), history=history, excluded=excluded, count=len(self.data["excluded"]),

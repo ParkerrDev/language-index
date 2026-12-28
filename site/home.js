@@ -1,8 +1,8 @@
 "use strict";
 
 (() => {
-  const { el, fmt, against, measures, logo, chart, tabs, load, root, picked, tool, icon } = LI;
-  const { langs, summary, families, programs, excluded } = LI.data;
+  const { el, fmt, against, measures, logo, chart, tabs, root, picked, tool, icon } = LI;
+  const { langs, summary, excluded } = LI.data;
   const $ = id => document.getElementById(id);
   const base = langs.find(l => l.n === "C");
   const by = slug => langs.find(l => l.s === slug);
@@ -12,15 +12,19 @@
 
   // Run it locally: the panel opens in place, and the command follows the chosen mode.
   const runModes = [
-    { key: "", label: "Benchmark", note: "Times every program in two sessions and prints a ranked table." },
+    { key: "overall", label: "Overall", note: "This example tests C and Python. Choose a new results folder. The runner uses installed tools and saves the measurements locally." },
+    { key: "", label: "CLI timing", note: "Times the CLI programs in two sessions and prints a ranked table." },
     { key: " --check", label: "Check answers only", note: "Runs every program on fresh inputs and compares the answers. No timing." },
   ];
   const runCommand = $("run-command");
   const pickRun = mode => {
-    runCommand.textContent = runCommand.dataset.base + mode.key;
+    const native = mode.key === "overall";
+    $("native-note").hidden = !native;
+    $("kit-note").hidden = native;
+    runCommand.textContent = native ? "python3 overall.zip results C Python" : runCommand.dataset.base + mode.key;
     $("run-note").textContent = mode.note;
   };
-  tabs($("run-mode"), runModes, "", pickRun);
+  tabs($("run-mode"), runModes, runModes[0].key, pickRun);
   pickRun(runModes[0]);
   const showRun = open => {
     $("run").hidden = !open;
@@ -46,7 +50,6 @@
   const axisKeys = ["index", "speed", "memory", "code", "startup"];
   const state = {
     m: wide.some(m => m.key === query.get("m")) ? query.get("m") : "index",
-    scope: query.get("s") || "", q: query.get("q") || "",
     y: axisKeys.includes(query.get("y")) ? query.get("y") : "speed",
     x: axisKeys.includes(query.get("x")) ? query.get("x") : "code",
     front: query.get("f") === "all" ? "all" : "two",
@@ -58,11 +61,9 @@
     const parts = [];
     const put = (k, v) => parts.push(k + "=" + encodeURIComponent(v).replace(/%2C/g, ",").replace(/%3A/g, ":"));
     const overall = new URLSearchParams(location.search);
-    for (const key of ["device", "view", "filter", "metric", "single"]) if (overall.has(key)) put(key, overall.get(key));
+    for (const key of ["device", "view", "filter", "detail", "metric", "single", "s", "q", "order", "reverse"]) if (overall.has(key)) put(key, overall.get(key));
     if (state.m !== "index") put("m", state.m);
     if (picked.query()) parts.push(picked.query());
-    if (state.scope) put("s", state.scope);
-    if (state.q) put("q", state.q);
     if (state.y !== "speed" || state.x !== "code") { put("y", state.y); put("x", state.x); }
     if (state.front !== "two") put("f", state.front);
     if (state.a !== langs[0] || state.b !== base) { put("a", state.a.s); put("b", state.b.s); }
@@ -98,8 +99,8 @@
     const box = el("div", { class: "scroller" });
     chart(box, all, m, { limit: 10 });
     return el("div", { class: "panel" },
-      el("h2", {}, el("i", { class: "dot" }), { speed: "Fastest", memory: "Smallest in memory", code: "Least code" }[m.key]),
-      el("p", { class: "sub", text: { speed: "Milliseconds for one run", memory: "Peak megabytes of one run", code: "Tokens of source per program" }[m.key] }), box);
+      el("h2", {}, el("i", { class: "dot" }), { speed: "Fastest", memory: "Lowest peak memory", code: "Fewest tokens" }[m.key]),
+      el("p", { class: "sub", text: { speed: "Milliseconds per CLI run", memory: "Peak MiB per CLI run", code: "Source tokens per CLI program" }[m.key] }), box);
   }));
 
   // Every language ------------------------------------------------------------
@@ -152,95 +153,6 @@
     e.preventDefault();
     box.scrollLeft = next;
   }, { passive: false });
-
-  // Leaderboard ---------------------------------------------------------------
-  let rows = all, sort = "index", down = true, scoped = false, listed = [];
-  const scope = $("scope"), filter = $("filter");
-  scope.append(new Option(`All ${summary.programs} programs`, ""));
-  const kinds = el("optgroup", { label: "A kind of program" });
-  families.forEach(f => kinds.append(new Option(f, "f:" + f)));
-  const single = el("optgroup", { label: "One program" });
-  programs.forEach(p => single.append(new Option(p.title, "t:" + p.id)));
-  scope.append(kinds, single);
-  filter.value = state.q;
-
-  function head() {
-    const cols = wide.filter(c => !(scoped && c.key === "startup"));
-    const cell = (key, label) => el("th", { scope: "col", "aria-sort": sort === key ? (down ? "descending" : "ascending") : null },
-      el("button", { type: "button", text: label, onclick: () => { down = sort === key ? !down : true; sort = key; render(); } }));
-    $("board").tHead.replaceChildren(el("tr", {}, el("th", { scope: "col", text: "#" }), cell("name", "Language"), ...cols.map(c => cell(c.key, c.head))));
-    return cols;
-  }
-  // The part of the name that was typed is marked, so it is clear why a row is there.
-  function lit(name, text) {
-    const term = text.toLowerCase().split(",").map(t => t.trim()).filter(Boolean).find(t => name.toLowerCase().includes(t));
-    if (!term) return [name];
-    const at = name.toLowerCase().indexOf(term);
-    return [name.slice(0, at), el("mark", { text: name.slice(at, at + term.length) }), name.slice(at + term.length)];
-  }
-
-  function render() {
-    const cols = head();
-    const q = filter.value.trim();
-    const c = rows.find(r => r.lang === base).v;
-    const scored = rows.map(r => ({ ...r, s: cols.map(m => m.score(r.v, c)) }));
-    const rank = new Map(scored.slice().sort((a, b) => b.v[0] - a.v[0]).map((r, i) => [r.lang.s, scoped ? i + 1 : r.lang.r]));
-    const best = cols.map((m, i) => Math.max(...scored.map(r => r.s[i])));
-    const at = cols.findIndex(m => m.key === sort);
-    const order = scored.slice().sort((a, b) => sort === "name" ? a.lang.n.localeCompare(b.lang.n) : b.s[at] - a.s[at]);
-    if (!down) order.reverse();
-    listed = order.filter(r => picked.has(r.lang) && LI.matches(r.lang, q));
-    $("board").tBodies[0].replaceChildren(...listed.map(({ lang, v, s }) => {
-      const href = root + "languages/" + lang.s + "/";
-      const tr = el("tr", { class: lang.n === "C" ? "base" : null },
-        el("td", { class: "rank", text: rank.get(lang.s) }),
-        el("td", {}, el("a", { class: "who", href }, logo(lang), el("span", {}, lit(lang.n, q)), lang.n === "C" ? el("span", { class: "tag", text: "baseline" }) : null, el("small", { text: lang.v }))),
-        ...cols.map((m, i) => el("td", { class: s[i] === best[i] ? "win" : null },
-          el("span", { class: "cell" + (m.key === "index" ? " lead" : ""), style: `--w:${s[i].toFixed(1)}` + (lang.c ? `;--c:${lang.c}` : "") },
-            el("b", { text: m.text(v) }), el("i")))));
-      tr.addEventListener("click", e => { if (!e.target.closest("a") && !getSelection().toString()) location.href = href; });
-      return tr;
-    }));
-    $("board-count").textContent = q ? `${listed.length} of ${picked.count()}` : "";
-    const empty = $("board-empty");
-    empty.hidden = listed.length > 0;
-    if (!listed.length) empty.replaceChildren(...(picked.count()
-      ? [`No language matches “${q}”. `, el("button", { class: "linkish", type: "button", text: "Clear the search", onclick: () => { filter.value = ""; state.q = ""; render(); sync(); filter.focus(); } })]
-      : ["No languages are selected. ", el("button", { class: "linkish", type: "button", text: "Show all", onclick: () => picked.set(() => true) })]));
-    $("board-note").textContent = (scoped ? scope.selectedOptions[0].text + ". " : "Typical result across all programs. ") +
-      "Half a bar equals C. Select a column to sort.";
-  }
-  async function rescope() {
-    const [kind, key] = [scope.value.slice(0, 1), scope.value.slice(2)];
-    if (!kind) { rows = all; scoped = false; }
-    else {
-      const table = (await load("scopes.json"))[kind === "f" ? "families" : "tasks"][key];
-      rows = langs.map(l => ({ lang: l, v: table[l.s] }));
-      scoped = true;
-      if (sort === "startup") sort = "index";
-    }
-    state.scope = scope.value;
-    render();
-    sync();
-  }
-  scope.addEventListener("change", rescope);
-  filter.addEventListener("input", () => { state.q = filter.value.trim(); render(); sync(); });
-  filter.addEventListener("keydown", e => {
-    if (e.key !== "Escape" || !filter.value) return;
-    filter.value = "";
-    filter.dispatchEvent(new Event("input"));
-  });
-  LI.selector($("board-select"));
-  $("board-tools").append(share("board-panel"), tool("data", "Download data", () => {
-    if (!listed.length) return null;
-    const cols = ["place", "language", "version", "index", "speed_score", "memory_score", "code_score", "ms_per_run", "peak_mb", "tokens_per_program"];
-    LI.csv(named(scoped ? "leaderboard-" + scope.value.slice(2).toLowerCase().replace(/[^a-z0-9]+/g, "-") : "leaderboard") + ".csv",
-      scoped ? cols : [...cols, "startup_ms"],
-      listed.map(({ lang, v }, i) => [i + 1, lang.n, lang.v, ...v.slice(0, 4).map(x => +x.toFixed(2)), v[4], +(v[5] / 1024).toFixed(3), v[6], ...(scoped ? [] : [v[7]])]));
-    return "Data saved";
-  }));
-  render();
-  if ([...scope.options].some(o => o.value === state.scope) && state.scope) { scope.value = state.scope; rescope(); }
 
   // Head to head ----------------------------------------------------------------
   (() => {
@@ -298,7 +210,7 @@
       { key: "index", label: "Index", long: "CLI index", up: true, get: l => l.x[0], text: v => fmt.score(v) },
       { key: "speed", label: "Speed", long: "Time per run (ms, log scale)", log: true, get: l => l.m[0], text: v => fmt.ms(v) },
       { key: "memory", label: "Memory", long: "Peak memory (MB, log scale)", log: true, get: l => l.m[2] / 1024, text: v => fmt.mem(v * 1024) },
-      { key: "code", label: "Code size", long: "Tokens of source per program", get: l => l.m[3], text: v => fmt.tok(v) + " tokens" },
+      { key: "code", label: "Code size", long: "Source tokens per CLI program", get: l => l.m[3], text: v => fmt.tok(v) + " tokens" },
       { key: "startup", label: "Startup", long: "Startup (ms, log scale)", log: true, get: l => l.st, text: v => fmt.ms(v) },
     ];
     const axis = key => axes.find(a => a.key === key);
@@ -380,7 +292,7 @@
       const where = `${ay.up ? "Up" : "Down"} and ${ax.up ? "right" : "left"} is better.`;
       if (count === 1) return `${where} ${scene.points.find(p => p.front).l.n} alone is unbeaten on ${state.front === "all" ? "speed, memory and code size together" : "both"}.`;
       return state.front === "all"
-        ? `${where} Ringed: the ${count} languages nothing else beats on speed, memory and code size together.`
+        ? `${where} Rings mark the ${count} languages no other entry beats on all three measures.`
         : `${where} The line joins the ${count} languages nothing else beats on both.`;
     };
     const ns = "http://www.w3.org/2000/svg";
@@ -439,7 +351,7 @@
         paint(); sync();
       });
     }
-    tabs($("front-mode"), [{ key: "two", label: "This chart" }, { key: "all", label: "Overall" }], state.front, m => { state.front = m.key; paint(); sync(); });
+    tabs($("front-mode"), [{ key: "two", label: "This chart" }, { key: "all", label: "All CLI measures" }], state.front, m => { state.front = m.key; paint(); sync(); });
     LI.selector($("frontier-select"));
     $("frontier-tools").append(
       settings(() => {
@@ -464,7 +376,7 @@
     paint();
   })();
 
-  picked.watch(() => { draw(); render(); sync(); });
+  picked.watch(() => { draw(); sync(); });
   draw();
 
   // Not measured ----------------------------------------------------------------

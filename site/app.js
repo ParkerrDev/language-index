@@ -118,7 +118,8 @@ const LI = (() => {
       input.setAttribute("aria-expanded", "true");
       pop.replaceChildren(...(found.length ? found.map((l, i) => el("div", {
         role: "option", "aria-selected": String(i === at),
-        onmousedown: e => { e.preventDefault(); close(); choose(l); },
+        onmousedown: e => e.preventDefault(),
+        onclick: () => { close(); choose(l); },
         onmousemove: () => { if (at !== i) { at = i; mark(); } },
       }, logo(l), l.n, el("small", { text: "#" + l.r }))) : [el("div", { class: "none", text: "No language matches" })]));
     }
@@ -365,7 +366,8 @@ const LI = (() => {
 
   const cache = new Map();
   function load(path) {
-    if (!cache.has(path)) cache.set(path, fetch(root + "data/" + path).then(r => { if (!r.ok) throw new Error(path); return r.json(); }));
+    if (!cache.has(path)) cache.set(path, fetch(root + "data/" + path).then(r => { if (!r.ok) throw new Error(path); return r.json(); })
+      .catch(error => { cache.delete(path); throw error; }));
     return cache.get(path);
   }
 

@@ -21,7 +21,9 @@ comparison. No autonomous task success rates or prompt budgets are measured.
 
 Each device uses a local C reference. The combined score requires native
 results on Strixy, Jarvis and the Mac and gives each one third. The
-historical CLI leaderboard remains available for comparing old editions.
+leaderboard shows the scoring version alongside the data edition. Changing
+columns keeps the overall score and rank in view. Select a score to inspect
+its contributions, or choose CLI programs to see the historical measures.
 See the [overall protocol](evaluation/matched/changes/README.md) and
 [application protocol](evaluation/matched/development/README.md).
 

@@ -1,8 +1,6 @@
 <section class="prose" id="scoring">
-<h2>How the development score works</h2>
-<p>{{weights}}</p>
-<p>First compare costs on the same device. Each earns <code>100 × C / (C + cost)</code> points. Matching C earns 50. We average wall time, CPU time and the largest process peak within each workload, then give the workloads equal weight. We score each device separately. The combined score requires native measurements on every device and gives each device one vote. Two Linux machines therefore carry twice the weight of the Mac.</p>
-<p>These are provisional weights. The range shows what would happen if every missing optional result received zero or full credit. Sorting uses the midpoint. This range describes missing evidence only. Sampling noise can also change the order.</p>
+<h2>How application trials contribute</h2>
+<p>The <a href="../method/#overall">overall formula</a> uses the edit cycle, application execution, source and individual checks. Each cost earns <code>100 × C / (C + cost)</code> points against C on the same device. Elapsed time, CPU time and peak memory count equally.</p>
 <h3>Feedback and runtime</h3>
 <p>After warmup, each round builds two fresh projects, changes a filter and rebuilds, then tries two different edits at once in independent directories. Each cycle ends with a checked answer. An interpreter goes straight to the check. The pair ends when both answers arrive. Shared compiler caches can be warm. Paired CPU time is summed and peak memory is the larger process peak. Neither measures desktop responsiveness.</p>
 <p>Search scans generated track records. Audio filters byte samples. Events count pairs of matching category IDs. Telemetry parses decimal records. Timings include launching the program and reading and writing data. Each row uses the median of repeated runs. Every replay must match an independent answer.</p>

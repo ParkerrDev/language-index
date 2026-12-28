@@ -28,6 +28,11 @@ def check_overall(langs, summary):
     need(home.index('id="overall"') < home.index('id="cli"'), "overall results must lead")
     need(summary["snapshotLabel"] in home and summary["snapshot"] in home, "overall snapshot")
     need(study["version"] == summary["studyVersion"] and sum(study["weights"].values()) == 100, "overall weights")
+    version = f'v{study["version"]}'
+    need(home.count("<table ") == 1 and 'id="overall-table"' in home, "expected one leaderboard")
+    need(f'class="version">{version}</span>' in home and
+         f'aria-label="Scoring method {version}">{version}</a>' in home, "missing index or scoring version")
+    need(f'Overall score {version}</h2>' in (DIST / "method/index.html").read_text(), "wrong method version")
     hosts = study["hosts"]
     need(set(hosts["workstation"]) == {l["n"] for l in langs}, "incomplete overall field")
     trials = DIST / "data/changes" / str(summary["edition"]) / "workstation.json.gz"
@@ -55,6 +60,9 @@ def check_overall(langs, summary):
             need(1 <= best <= row["rank"] <= worst <= len(rows), name + " invalid rank range")
             need(isclose(row["high"] - row["low"], 100 - row["coverage"], abs_tol=1e-8), "coverage width")
             need(isclose(row["score"], (row["low"] + row["high"]) / 2), "midpoint")
+            contributions = sum(row["groups"][g]["score"] * sum(study["weights"][k] for k in keys) / 100
+                                for g, keys in study["groups"].items())
+            need(isclose(row["score"], contributions), f"{role} {name} group points differ from score")
             need(set(row["runs"]) == set(study["workloads"]), "missing fresh task")
             need(row["programScores"].keys() == row["runs"].keys() and
                  isclose(sum(row["programScores"].values()) / len(row["runs"]), row["parts"]["fresh"]),
