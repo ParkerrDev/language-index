@@ -13,9 +13,6 @@
   const text = x => String(x);
   const pct = x => number(x) + "%";
   const cell = (label, get, format = points, high = false) => ({ label, get, format, high });
-  const hostIds = Object.keys(study.hosts);
-  const total = Object.keys(study.labels).length;
-  const select = $("host-select");
   const modes = [
     { key: "summary", label: "Overview" }, { key: "edit", label: "Edits" },
     { key: "run", label: "Runtime" }, { key: "evidence", label: "Evidence" },
@@ -78,27 +75,18 @@
       cell("Proof", r => study.proofs[r.name]?.tool, text)],
   };
   function render() {
-    const host = study.hosts[select.value];
+    const host = study.hosts.workstation;
     const view = mode;
     $("runtime-control").hidden = view !== "run";
     const metric = $("runtime-measure").selectedIndex;
     columns.run = ["catalogue", "audio", "events", "telemetry"].map(key =>
       cell(key[0].toUpperCase() + key.slice(1), r => r.runtime[key][metric],
         metric === 2 ? memory : ms)).concat(versions);
-    const info = [host.machine.cpu, host.machine.system, host.machine.arch,
-      host.finished.slice(0, 16).replace("T", " ") + " UTC"].join(" · ");
-    $("host-info").textContent = info;
     $("work-note").textContent = notes[view];
     const rows = Object.entries(host.rows).map(([name, row]) => ({ name, ...row }));
     draw($("work-results"), rows, columns[view]);
-    const coverage = hostIds.length + " of " + total + " machines measured.";
-    const missing = Object.entries(host.missing).map(([n, why]) => n + " (" + why + ")");
-    $("work-coverage").replaceChildren([coverage, ...missing].join(" ") + " ",
-      el("a", { href: "../?device=" + select.value + "#overall", text: "See overall scores" }));
+    $("work-coverage").replaceChildren(el("a", { href: "../#overall", text: "See overall scores" }));
   }
-  for (const id of hostIds) select.append(el("option", { value: id, text: study.labels[id] }));
-  select.value = "workstation";
-  select.addEventListener("change", render);
   $("runtime-measure").addEventListener("change", render);
   tabs($("work-view"), modes, mode, item => { mode = item.key; render(); });
   render();

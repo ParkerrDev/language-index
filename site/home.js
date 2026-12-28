@@ -33,9 +33,9 @@
   $("run-open").addEventListener("click", () => showRun($("run").hidden));
   if (location.hash === "#run") showRun(true);
 
-  // Startup is measured apart from the index and scored against C the same way.
+  // Startup is measured apart from Classic CLI and scored against C the same way.
   const startup = { key: "startup", label: "Startup", head: "Startup (ms)", title: "Startup",
-    note: "Milliseconds to start, answer one input and exit. Not part of the index. Taller is faster.",
+    note: "Milliseconds to start, answer one input and exit. Separate in Classic CLI. Taller is faster.",
     score: (v, c) => against(v[7], c[7]), text: v => fmt.msn(v[7]) };
   const wide = [...measures, startup];
   const all = langs.map(l => ({ lang: l, v: [...LI.values(l), l.st] }));
@@ -44,7 +44,7 @@
     key: label.toLowerCase(), label, overall: true,
     title: label === "Score" ? "Overall score" : label + " score",
     score: v => v.score, text: v => fmt.score(v.score),
-    note: "Stripes show half credit for missing tests.",
+    note: "Stripes show how much missing tests could lower the score.",
   }));
 
   // How things are drawn is the reader's own choice: it stays on this device and out of links.
@@ -67,7 +67,7 @@
     const parts = [];
     const put = (k, v) => parts.push(k + "=" + encodeURIComponent(v).replace(/%2C/g, ",").replace(/%3A/g, ":"));
     const overall = new URLSearchParams(location.search);
-    for (const key of ["device", "view", "filter", "detail", "metric", "single", "s", "q", "order", "reverse"]) if (overall.has(key)) put(key, overall.get(key));
+    for (const key of ["view", "filter", "detail", "s", "q", "order", "reverse"]) if (overall.has(key)) put(key, overall.get(key));
     if (state.m && state.m !== "score") put("m", state.m);
     if (picked.query()) parts.push(picked.query());
     if (state.y !== "speed" || state.x !== "code") { put("y", state.y); put("x", state.x); }
@@ -102,14 +102,20 @@
 
   // Three leaders ------------------------------------------------------------
   function highlights(classic) {
+    const ranking = classic ? measures[0] : scores[0];
+    const top = chart($("leaders"), chartRows(ranking), ranking, { limit: 10, ceiling: 100 });
+    $("leaders-title").textContent = "Top " + top.length + " · " + ranking.title;
+    $("leaders-note").textContent = classic ? "Speed, memory and source tokens" : ranking.note;
+    for (const link of $("leaders").querySelectorAll(".col")) link.setAttribute("aria-label", link.title);
+
     const cards = classic ? [
       [measures[1], "Fastest", "Milliseconds per CLI run"],
       [measures[2], "Lowest peak memory", "Peak MiB per CLI run"],
       [measures[3], "Fewest tokens", "Source tokens per CLI program"],
     ] : [
-      [scores[0], "Overall", "All measures combined"],
       [scores.find(m => m.key === "development"), "Development", "Builds, tests and edits"],
       [scores.find(m => m.key === "execution"), "Execution", "Runtime, CPU and memory"],
+      [scores.find(m => m.key === "checks"), "Checks", "Safety, diagnostics and proofs"],
     ];
     $("highlights").replaceChildren(...cards.map(([m, title, note]) => {
       const box = el("div", { class: "scroller" });
@@ -127,7 +133,7 @@
   const updatePicker = LI.selector($("chart-select"), () => rows.map(r => r.lang), rank);
   const chartNote = () => measure.note + (look.ref ? " The dashed line marks C." : "");
   function draw() {
-    $("chart-title").textContent = measure.title + (measure.overall ? "" : " · " + study.devices[device]);
+    $("chart-title").textContent = measure.title;
     $("chart-note").textContent = chartNote();
     shown = chart($("chart"), rows.filter(r => picked.has(r.lang)), measure, { base: baseRow, look });
     updatePicker();
@@ -150,7 +156,7 @@
     draw();
     sync();
   }
-  // The table owns the selected device and index. Sorting its columns leaves the chart alone.
+  // The table sets the index. Sorting its columns leaves the chart alone.
   LI.updateChart = (key, classic) => {
     if (device === key && Boolean(measure.overall) === !classic) return;
     device = key;
@@ -181,7 +187,7 @@
     saving("image", "Download image", async () => {
       if (!shown.length) return null;
       LI.download(named(measure.key) + ".png", await Shot.bars({
-        title: measure.title + " · " + (study.devices[device] || "All devices"), note: chartNote(), foot,
+        title: measure.title, note: chartNote(), foot,
         rows: shown, measure, look, ref: measure.score(baseRow, baseRow),
       }));
       return "Image saved";
@@ -189,9 +195,9 @@
     tool("data", "Download data", () => {
       if (!shown.length) return null;
       if (measure.overall) {
-        LI.csv(named(device + "-" + measure.key) + ".csv",
-          ["index_version", "device", "measure", "place", "language", "score", "lower_bound", "upper_bound", "measured_percent"],
-          shown.map(({ lang, v }) => [study.version, device, measure.key, rank(lang, rows.findIndex(r => r.lang === lang)),
+        LI.csv(named(measure.key) + ".csv",
+          ["index_version", "measure", "place", "language", "score", "lower_bound", "upper_bound", "measured_percent"],
+          shown.map(({ lang, v }) => [study.version, measure.key, rank(lang, rows.findIndex(r => r.lang === lang)),
             lang.n, v.score, v.low, v.high, v.coverage]));
       } else LI.csv(named(measure.key) + ".csv",
         ["place", "language", "version", "index", "speed_score", "memory_score", "code_score", "ms_per_run", "peak_mb", "tokens_per_program", "startup_ms"],

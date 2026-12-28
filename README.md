@@ -8,22 +8,23 @@
 
 The [overall leaderboard](https://language-index.parkerhunt.me/#overall)
 weights development at 40%, execution at 30%, checks at 20% and source
-tokens at 10%. Every entry has the original CLI programs, six new programs,
+tokens at 10%. Version 3 subtracts the weighted root mean square of the
+four category gaps from 100. It includes all three Classic scores and startup.
+Every entry has the original CLI programs, six new programs,
 two simultaneous revisions and a deliberately broken edit. Builds include
 CPU and peak memory alongside the time spent waiting.
 
 The [application trials](https://language-index.parkerhunt.me/development/)
 add incremental builds, larger inputs, diagnostics, strictness, safety
 probes, reproducible builds and verification where measured. Unknown
-evidence stays open from zero to full credit. The default order uses the
-midpoint. Compare the ranges or switch to the shared tests for a like-for-like
+evidence stays open from zero to full credit. Each missing test gets half credit for ranking. Compare the ranges or switch to the shared tests for a like-for-like
 comparison. No autonomous task success rates or prompt budgets are measured.
 
 Each device uses a local C reference. The combined score requires native
-results on Strixy, Jarvis and the Mac and gives each one third. The
+results on all three systems and gives each one third. The
 leaderboard shows the scoring version alongside the data edition. Changing
 columns keeps the overall score and rank in view. Select a score to inspect
-its contributions. [Classic CLI](https://language-index.parkerhunt.me/?view=cli#chart-panel)
+its category scores. [Classic CLI](https://language-index.parkerhunt.me/?view=cli#chart-panel)
 switches the chart and table to the original ranking by speed, memory and source tokens.
 See the [overall protocol](evaluation/matched/changes/README.md) and
 [application protocol](evaluation/matched/development/README.md).

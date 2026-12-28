@@ -49,8 +49,8 @@ unmeasured.
 
 ## Scoring
 
-[overall.py](overall.py) declares every weight. Development gets 40 points,
-execution 30, checks 20 and complete source 10. These are judgment calls.
+[overall.py](overall.py) declares every weight. Version 3 weights development at 40%,
+execution at 30%, checks at 20% and source at 10%. These are judgment calls.
 Each cost gets 100 times the same device's C cost divided by the sum of the
 two costs. Time, CPU and peak memory contribute equally inside a workload.
 The first project estimates a release build and one test pass by adding one
@@ -66,11 +66,20 @@ same source helper across machines. Missing proof evidence stays unknown.
 Correct repeated output is a prerequisite. Passing these finite checks cannot
 establish language-wide safety, determinism or efficiency.
 
-Missing weights stay open from zero to full credit. Rankings use the midpoint
-and competition ranks at two decimals. The possible ranks include extremes
+Speed, memory and per-program tokens use Classic CLI scoring at full precision.
+Standalone startup counts separately where measured. It overlaps the launch
+cost in program times. Missing tests receive half credit. Each category uses
+a weighted mean. For category scores g and fractional weights w, Overall is
+`100 - sqrt(sum(w * (100 - g)^2))`. Recompute it with zero and full credit
+to get the bounds. Coverage is the observed weight. Ranks tie at two decimals.
+
+Drop each category in turn and divide by the remaining weight inside the
+square root to assess sensitivity. A guaranteed Pareto rival has lower bounds
+at least as high as the other's upper bounds in every category and higher
+in at least one. This comparison cannot change a score. The possible ranks include extremes
 from missing results alone. The shared comparison uses the common tests at
 their relative weights. It retains the uncertainty for detached servers.
-An average requires native results from Strixy, Jarvis and the Mac and gives
+An average requires native results from all three systems and gives
 each one third. Never average raw times across machines. Device differences
 also include OS, compiler, system load and measurement procedure. The
 workstation reuses the full CLI timing experiment. Portable CLI runs use

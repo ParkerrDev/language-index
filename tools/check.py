@@ -2,6 +2,9 @@
 """Check the built site: every page, link, data file and source is present and consistent."""
 
 import hashlib
+import io
+import os
+import socket
 import gzip
 import json
 from math import isclose
@@ -20,12 +23,34 @@ def need(ok, what):
         errors.append(what)
 
 
+def check_privacy():
+    names = {socket.gethostname().split(".")[0], *os.getenv("PRIVATE_HOSTS", "").split()}
+    blocked = [name.lower().encode() for name in names if len(name) >= 4 and name != "localhost"]
+
+    def inspect(path, data):
+        if path.endswith(".gz"):
+            inspect(path[:-3], gzip.decompress(data))
+        elif path.endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(data)) as package:
+                for item in package.namelist():
+                    inspect(path + "/" + item, package.read(item))
+        else:
+            content = path.lower().encode() + b" " + data.lower()
+            need(not any(name in content for name in blocked), "private host in " + path)
+            need(not re.search(rb'"(?:hostname|nodename)"\s*:', content), "host field in " + path)
+
+    for file in DIST.rglob("*"):
+        if file.is_file():
+            inspect(str(file.relative_to(DIST)), file.read_bytes())
+
+
 def check_overall(langs, summary):
     home = (DIST / "index.html").read_text()
     inline = json.loads(re.search(r'<script id="data" type="application/json">(.+?)</script>', home)[1])
     study = json.loads((DIST / "data/overall.json").read_text())
     need(study == inline["agentic"] and langs == inline["langs"], "overall table differs from download")
-    need(home.index('id="chart-panel"') < home.index('id="highlights"')
+    need(home.index('id="chart-panel"') < home.index('id="leaders"')
+         < home.index('id="highlights"')
          < home.index('id="overall"') < home.index('id="cli"'),
          "show the horizontal chart before the table and classic comparisons")
     need('name="index" value="overall" checked' in home and 'name="index" value="cli"' in home
@@ -37,6 +62,7 @@ def check_overall(langs, summary):
     need(f'class="version">{version}</span>' in home and
          f'aria-label="Scoring method {version}">{version}</a>' in home, "missing index or scoring version")
     need(f'Overall score {version}</h2>' in (DIST / "method/index.html").read_text(), "wrong method version")
+    need(all(key not in home for key in ("chart-device", "overall-device", "device-metric")), "device selector")
     hosts = study["hosts"]
     need(set(hosts["workstation"]) == {l["n"] for l in langs}, "incomplete overall field")
     trials = DIST / "data/changes" / str(summary["edition"]) / "workstation.json.gz"
@@ -44,6 +70,11 @@ def check_overall(langs, summary):
     need(summary["shared"] == summary["programs"] + len(study["workloads"]), "shared program count")
     for l in langs:
         row = hosts["workstation"][l["n"]]
+        need([round(row["parts"][k], 2) for k in ("speed", "memory", "kernels")] == l["x"][1:],
+             "classic score mismatch " + l["n"])
+        need(row["parts"]["startup"] is not None, "missing startup score")
+        if study["primary"] == "all":
+            row = {**row, **study["aggregate"][l["n"]]}
         need(all(row[k] == v for k, v in l["overall"].items()), "inconsistent language score")
         slug = l["s"]
         source = json.loads((DIST / f"data/code/changes/{slug}.json").read_text())
@@ -62,11 +93,15 @@ def check_overall(langs, summary):
             need(0 <= row["low"] <= row["score"] <= row["high"] <= 100, name + " invalid bounds")
             best, worst = row["possibleRank"]
             need(1 <= best <= row["rank"] <= worst <= len(rows), name + " invalid rank range")
-            need(isclose(row["high"] - row["low"], 100 - row["coverage"], abs_tol=1e-8), "coverage width")
-            need(isclose(row["score"], (row["low"] + row["high"]) / 2), "midpoint")
-            contributions = sum(row["groups"][g]["score"] * sum(study["weights"][k] for k in keys) / 100
-                                for g, keys in study["groups"].items())
-            need(isclose(row["score"], contributions), f"{role} {name} group points differ from score")
+            weights = {g: sum(study["weights"][k] for k in keys) / 100 for g, keys in study["groups"].items()}
+            for field in ("low", "score", "high"):
+                gap = sum(w * (100 - row["groups"][g][field]) ** 2 for g, w in weights.items())
+                need(isclose(row[field], 100 - gap ** 0.5), f"{role} {name} invalid {field}")
+            coverage = sum(w * row["groups"][g]["coverage"] for g, w in weights.items())
+            need(isclose(row["coverage"], coverage), "missing evidence weight")
+            for rival in row["dominatedBy"]:
+                need(rows[rival]["low"] > row["high"], "Pareto reversal")
+            need(set(row["omitRank"]) == weights.keys(), "missing rank sensitivity")
             need(set(row["runs"]) == set(study["workloads"]), "missing fresh task")
             need(row["programScores"].keys() == row["runs"].keys() and
                  isclose(sum(row["programScores"].values()) / len(row["runs"]), row["parts"]["fresh"]),
@@ -108,6 +143,7 @@ def main():
     base = next(l for l in langs if l["n"] == "C")
     need(base["x"] == [50.0] * 4, "C is the baseline at 50")
     if summary["edition"] >= 17:
+        check_privacy()
         check_overall(langs, summary)
         dev = (DIST / "development/index.html").read_text()
         inline = json.loads(re.search(r'<script id="data" type="application/json">(.+?)</script>', dev)[1])

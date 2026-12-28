@@ -113,6 +113,23 @@ p{margin:0}
 .btn.ghost:hover{color:var(--ink);background:var(--soft)}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
+/* A fixed scale keeps the top scores comparable across devices. */
+.leaders{margin:20px 0 0;container-type:inline-size}
+.leaders figcaption{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+#leaders-title{font-size:17px;font-weight:600;color:var(--ink);text-decoration:none}
+#leaders-title:hover{text-decoration:underline}
+#leaders .cols{width:auto;padding-inline:6px;gap:clamp(3px,2cqi,28px);justify-content:space-evenly;--stack:150px;padding-top:8px}
+#leaders .ref{display:none}
+#leaders .col{flex:1;min-width:0;max-width:70px}
+#leaders .stack{box-shadow:0 1px var(--line)}
+#leaders .val{font-size:clamp(10px,2.6cqi,13px);font-variant-numeric:tabular-nums}
+#leaders .name{height:62px}
+#leaders .name span{font-size:12px;max-width:76px;top:6px}
+@container(min-width:880px){
+ #leaders .name{height:24px}
+ #leaders .name span{right:50%;transform:translateX(50%);max-width:86px}
+}
+
 /* Three leaders */
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .trio .panel{margin:0;padding:18px 18px 8px;min-width:0}
@@ -465,7 +482,7 @@ h2 .version:hover{text-decoration:underline}
 #highlights{margin-top:20px}
 #highlights .name{height:76px}
 #highlights .name span{max-width:82px}
-#chart .fill,#highlights .fill{flex:none;position:relative;overflow:hidden}
+#leaders .fill,#chart .fill,#highlights .fill{flex:none;position:relative;overflow:hidden}
 .cols .fill.missing::before{content:"";position:absolute;inset:0 0 auto;height:calc(var(--stack)*var(--missing)/100);background:repeating-linear-gradient(-45deg,transparent 0 3px,var(--bg) 3px 5px);opacity:.7}
 #chart-panel .panel-head{align-items:center}
 #index-mode{flex-wrap:nowrap}
@@ -479,7 +496,7 @@ h2 .version:hover{text-decoration:underline}
 .chart-heading p{flex-basis:100%}
 .chart-heading a{white-space:nowrap;text-underline-offset:2px}
 #chart-select{margin-left:auto}
-#chart-device{height:30px;font-size:13px;max-width:126px}
+
 #chart-measure{margin-right:auto}
 #chart-tools{margin-left:0}
 #chart-tools .picker.end .pop{right:-114px}
@@ -502,9 +519,8 @@ h2 .version:hover{text-decoration:underline}
  #chart-panel .toolbar{gap:8px 2px}
  .chart-heading{width:100%;justify-content:space-between;font-size:12px}
  .chart-heading .sub{font-size:12px}
- #chart-device{font-size:13px;height:30px;max-width:104px;padding:0 5px}
- #chart-title{font-size:18px;max-width:calc(100% - 110px)}
- #chart-title:has(+[hidden]){max-width:none}
+
+ #chart-title{font-size:18px}
  #chart .cols{--stack:164px}
  #highlights{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px}
  #highlights .panel{flex:0 0 95%;scroll-snap-align:start}
@@ -522,7 +538,7 @@ h2 .version:hover{text-decoration:underline}
 #overall .search input{width:218px}
 #overall input::placeholder{color:var(--muted)}
 #overall .select select{font-size:14px}
-#overall-device{width:132px}
+
 #overall .btn:disabled{opacity:.55;cursor:default}
 #overall .select select:disabled{cursor:default}
 #overall .toolbar .kit{margin-left:0}
@@ -547,10 +563,9 @@ h2 .version:hover{text-decoration:underline}
  #overall .panel-head{gap:4px}
  #overall .panel-head>div{display:contents}
  #overall-note{order:3;width:100%}
- #overall-device{width:100%}
+
  #overall .select select,#overall .btn,#overall .tool,#overall input[type=search]{height:38px}
- #overall .controls:first-child{display:grid;grid-template-columns:1fr 1.3fr}
- #overall .controls:first-child label:nth-child(n+3){grid-column:1/-1}
+ #overall .controls:first-child{display:grid;grid-template-columns:1fr}
 }
 @media(max-width:540px){
  #overall .panel-head>a{font-size:12px}

@@ -59,7 +59,7 @@ const LI = (() => {
       return [];
     }
     const ref = measure.score(c, c);
-    const top = Math.max(ref, ...shown.map(r => r.s)) || 1;
+    const top = opts.ceiling || Math.max(ref, ...shown.map(r => r.s)) || 1;
     const look = opts.look || {};
     const cols = el("div", {
       class: "cols" + (!opts.limit && shown.length <= 24 ? " few" : "") + (look.values === false ? " novals" : "") + (look.ref === false ? " noref" : ""),

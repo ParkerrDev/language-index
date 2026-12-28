@@ -92,7 +92,10 @@ class Overall(unittest.TestCase):
         base = overall.summarize(parts)
         self.assertEqual((base["low"], base["high"], base["coverage"]), (50, 50, 100))
         for key, w in overall.WEIGHTS.items():
-            self.assertAlmostEqual(overall.summarize({**parts, key: 100})["score"], 50 + w/2)
+            better = overall.summarize({**parts, key: 100})
+            self.assertGreater(better["score"], 50)
+            self.assertLess(better["score"], 50 + w/2)
+            self.assertTrue(overall.dominates(better["groups"], base["groups"]))
 
     def test_partial_evidence(self):
         parts = dict.fromkeys(overall.WEIGHTS, 50)
@@ -100,7 +103,7 @@ class Overall(unittest.TestCase):
         unknown = overall.summarize(parts)
         failed = overall.summarize(dict(parts, proof=0))
         self.assertEqual(unknown["low"], failed["score"])
-        self.assertEqual(unknown["high"] - unknown["low"], overall.WEIGHTS["proof"])
+        self.assertEqual(unknown["high"], overall.summarize(dict(parts, proof=100))["score"])
         self.assertLess(unknown["coverage"], failed["coverage"])
         self.assertEqual(unknown["common"], failed["common"])
         detached = overall.summarize(parts, ["pair"])
@@ -109,6 +112,21 @@ class Overall(unittest.TestCase):
         for bad in (None, -1, 101, float("nan"), True):
             with self.assertRaises(ValueError):
                 overall.summarize(dict(parts, pair=bad))
+
+    def test_balance_and_uncertainty(self):
+        flat = dict.fromkeys(overall.WEIGHTS, 50)
+        # Same weighted mean as flat, with an uneven split.
+        uneven = {**flat, "clean": 100, "pair": 100, **dict.fromkeys(overall.GROUPS["Checks"], 0)}
+        rows = overall.sensitivity({"balanced": overall.summarize(flat), "uneven": overall.summarize(uneven),
+                                    "open": overall.summarize(dict(flat, proof=None)),
+                                    "slow": overall.summarize(dict(flat, speed=40))})
+        self.assertLess(rows["uneven"]["score"], 50)
+        self.assertEqual(rows["uneven"]["omitRank"]["Checks"], 1)
+        self.assertEqual(rows["open"]["dominatedBy"], [])
+        self.assertEqual(rows["slow"]["dominatedBy"], ["balanced"])
+        self.assertEqual(rows["balanced"]["rank"], rows["open"]["rank"])
+        for limit in (0, 100):
+            self.assertEqual(overall.summarize(dict.fromkeys(flat, limit))["score"], limit)
 
     def test_devices(self):
         def row(score):
@@ -121,7 +139,7 @@ class Overall(unittest.TestCase):
         hosts["mac"]["C"] = overall.summarize(dict(dict.fromkeys(overall.WEIGHTS, 80), proof=None))
         mixed = overall.aggregate(hosts, "C")
         self.assertIsNone(mixed["parts"]["proof"])
-        self.assertAlmostEqual(mixed["high"] - mixed["low"], overall.WEIGHTS["proof"] / 3)
+        self.assertAlmostEqual(mixed["high"] - mixed["low"], (hosts["mac"]["C"]["high"] - hosts["mac"]["C"]["low"]) / 3)
         self.assertAlmostEqual(mixed["coverage"], 100 - overall.WEIGHTS["proof"] / 3)
 
     def test_interpreter_and_ties(self):
