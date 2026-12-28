@@ -50,7 +50,7 @@ const LI = (() => {
   // v holds a CLI row or the selected overall score and its bounds.
   // opts.base is C's row, so the scores hold when C itself is not among the rows.
   function chart(box, rows, measure, opts = {}) {
-    const c = opts.base || rows.find(r => r.lang.n === "C").v;
+    const c = opts.base ?? rows.find(r => r.lang.n === "C").v;
     const order = rows.map(r => ({ ...r, s: measure.score(r.v, c) })).sort((a, b) => b.s - a.s);
     const shown = opts.limit ? order.slice(0, opts.limit) : order;
     if (!shown.length) {

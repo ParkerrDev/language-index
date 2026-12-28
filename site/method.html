@@ -10,6 +10,9 @@
 <p class="sub">Each percentage is a share of the total score. We give the most weight to time and resources spent building and testing edits.</p>
 {{weights}}
 <div class="prose">
+<h3>Try different weights</h3>
+<p>Open <a href="../?m=development#chart-panel">Compiler</a>, <a href="../?m=execution#chart-panel">Runtime</a>, <a href="../?m=source#chart-panel">Source</a> or <a href="../?m=checks#chart-panel">Checks</a>. Choose a language to see its points. Select a test name for the scoring rule.</p>
+<p>Each slider shows the test's share of the overall weight. Dragging it redistributes the remaining weight among the other tests in that category. The chart and top ten update as you drag. Copy the chart link to share your weights. The full table always uses the published weights.</p>
 <h3>How we combine the scores</h3>
 <p>Within each category we take the weighted average of its tests. We then measure how far each category falls short of 100, square the gaps and take their weighted mean. We subtract the square root of that mean from 100. This makes a single weak category cost more than several smaller gaps with the same weighted average.</p>
 <p>For each cost we compare the language with C on the same system. The formula is <code>100 × C / (C + cost)</code>, where C is the cost of the C program. Matching C earns 50 points.</p>

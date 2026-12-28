@@ -27,6 +27,7 @@ from evaluation.matched import ports, publish, toolchains  # noqa: E402
 from evaluation.matched.cases import TASKS  # noqa: E402
 
 E = html.escape
+CATEGORIES = dict(Development="Compiler", Execution="Runtime", Source="Source", Checks="Checks")
 
 
 def kit_names():
@@ -330,11 +331,15 @@ class Builder:
 <p id="chart-note" class="sub"></p>
 <nav aria-label="Results"><a href="#highlights">Benchmarks</a><a href="#pareto">Pareto charts</a><a href="#overall">Full table</a></nav>
 </div>
+<div class="chart-body">
+<div id="weight-panel" hidden></div>
+<div class="chart-plot">
 <div class="scroller" id="chart" tabindex="0" aria-label="Languages ranked by score. Scroll sideways." aria-describedby="chart-note"></div>
+</div></div>
 </section>
 <section id="highlights" aria-labelledby="highlights-title">
 <h2 id="highlights-title">Leaders by benchmark</h2>
-<p class="sub">Taller bars mean better results. The labels show the measured cost or score.</p>
+<p class="sub">Taller bars rank higher. <span id="weight-guide">Select a test name to see how it scores.</span></p>
 <div class="trio" id="benchmarks"></div>
 </section>
 <section id="pareto" aria-labelledby="pareto-title">
@@ -345,7 +350,8 @@ class Builder:
 <section class="panel workflow" id="overall">
 <div class="panel-head">
 <div><h2><span id="board-title">Overall leaderboard</span> <a id="board-version" class="version" href="method/#overall" aria-label="Scoring method v{s["studyVersion"]}">v{s["studyVersion"]}</a></h2>
-<p class="sub" id="overall-note"></p></div>
+<p class="sub" id="overall-note"></p>
+<p class="sub" id="published-note" hidden>The table uses published weights. <a href="#chart-panel">View custom scores</a></p></div>
 <a class="sub" id="board-method" href="method/#overall">How scoring works</a>
 </div>
 <div class="toolbar">
@@ -395,12 +401,12 @@ class Builder:
 """
         applications = {role: {n: r["matched"] for n, r in host["rows"].items()}
                         for role, host in self.data["development"]["hosts"].items()}
-        inline = dict(langs=self.data["langs"], summary=s, agentic=study, replays=applications, families=list(self.data["families"]),
+        inline = dict(langs=self.data["langs"], summary=s, agentic=study, categories=CATEGORIES, replays=applications, families=list(self.data["families"]),
                       programs=self.data["programs"], excluded=self.data["excluded"])
         return self.shell(
             title=f"Overall leaderboard v{s['studyVersion']} | Agentic Language Index · Edition {s['edition']}",
             description=f"Compare build times, runtime, memory, source tokens and compiler checks across {s['languages']} languages. See which tests each score includes.",
-            body=body, depth=0, page="home", scripts=("shot.js", "home.js", "overall.js"), inline=inline)
+            body=body, depth=0, page="home", scripts=("shot.js", "weights.js", "home.js", "overall.js"), inline=inline)
 
     def workflow_panel(self, detail=False):
         if not self.data["development"]:
@@ -460,7 +466,7 @@ class Builder:
                     value = row["parts"][key]
                     points = '<b class="unset">N/A</b>' if value is None else f'<b>{value:.2f}</b>'
                 entries.append(f'<div><dt>{label}</dt><dd>{share}%{points}</dd></div>')
-            sections.append(f'<section><h3>{group}{score}</h3><p class="sub">{weight}% of overall score</p>'
+            sections.append(f'<section><h3>{CATEGORIES[group]}{score}</h3><p class="sub">{weight}% of overall score</p>'
                             f'<dl>{"".join(entries)}</dl></section>')
         return f'<div class="parts">{"".join(sections)}</div>'
 

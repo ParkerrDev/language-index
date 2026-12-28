@@ -9,15 +9,11 @@
   const query = new URLSearchParams(location.search);
   const primary = study.primary;
   const groups = Object.entries(study.groups);
-  const weight = keys => keys.reduce((n, key) => n + study.weights[key], 0);
+  const { total: weight, title, label } = LI.weights;
   const fmtScore = x => x.toFixed(2);
   const percent = x => Number(x.toFixed(1)) + "%";
   const time = x => x < 1 ? fmtScore(x * 1000) + " µs" : fmt.ms(x);
   const memory = x => x < 1024 ? fmt.tok(x) + " KiB" : (x / 1024).toFixed(1) + " MiB";
-  const label = k => ({
-    safety: "Safety checks", strictness: "Strictness", repeatability: "Identical builds",
-    defect: "Broken edit", diagnostics: "Diagnostics", pair: "Parallel builds",
-  }[k] || study.labels[k]);
   const views = {
     overall: ["Score breakdown", "Select a score to see each test."],
     all: ["All measures", "Each test scores up to 100. Percentages show its weight. N/A means unmeasured."],
@@ -39,7 +35,7 @@
   let expanded = data.langs.find(l => l.s === query.get("detail"))?.n;
   const column = (label, get, format = fmtScore, low = false, unit = "") => ({ label, get, format, low, unit });
   const component = k => ({ ...column(label(k), r => r.parts[k]), hint: study.weights[k] + "%", key: k });
-  const cost = (text, key, i) => column(text, r => r.partial?.includes(key === "build" ? "project" : key) && i ? null : r[key]?.[i],
+  const cost = (text, key, i) => column(text, r => LI.weights.cost(r, key, i),
     i === 2 ? memory : time, true, i === 2 ? "KiB" : "ms");
   const score = column("Score", r => r.score);
   const range = column("Score range", r => r.low, (v, r) => v === r.high ? fmtScore(v) : fmtScore(v) + " to " + fmtScore(r.high));
@@ -47,7 +43,7 @@
     (v, r) => v === r.possibleRank[1] ? "#" + v : "#" + v + " to #" + r.possibleRank[1], true);
   const coverage = column("Measured", r => r.coverage, percent);
   const categories = groups.map(([name, keys]) => ({
-    ...column(name, r => r.groups[name].score),
+    ...column(title(name), r => r.groups[name].score),
     hint: weight(keys) + "%", group: name,
   }));
   const metrics = {
@@ -71,7 +67,7 @@
     switch (view) {
       case "all": return [coverage, ...groups.flatMap(([, keys]) => keys.map(component)), range, ranks];
       case "sensitivity": return [ranks, column("Pareto rivals", r => r.dominatedBy.length, String, true),
-        ...groups.map(([g]) => column("Without " + g.toLowerCase(), r => r.omitRank[g], x => "#" + x, true))];
+        ...groups.map(([g]) => column("Without " + title(g).toLowerCase(), r => r.omitRank[g], x => "#" + x, true))];
       case "shared": return [metrics.common, ...study.common.map(component)];
       case "checks": return [column("Coverage", r => r.groups.Checks.coverage, percent),
         ...study.groups.Checks.map(component), ...(primary === "all" ? [] : [
@@ -107,7 +103,7 @@
         return el("div", {}, el("dt", { text: label(k) }),
           el("dd", {}, maxPoints + "%", el("b", { class: value == null ? "unset" : null, text: points })));
       });
-      return el("section", {}, el("h3", { text: name + " · " + earned }), el("p", { class: "sub", text: max + "% weight · " + percent(g.coverage) + " measured" }), el("dl", {}, entries));
+      return el("section", {}, el("h3", { text: title(name) + " · " + earned }), el("p", { class: "sub", text: max + "% weight · " + percent(g.coverage) + " measured" }), el("dl", {}, entries));
     });
     const timing = primary === "all" ? null : el("p", { class: "sub", text:
       "Clean build and test " + time(row.clean[0]) + " · Parallel builds " + time(row.pair[0]) +
@@ -180,10 +176,10 @@
     $("board-version").hidden = cli;
     $("board-method").href = cli ? "method/#cli" : "method/#overall";
     table.parentElement.setAttribute("aria-label", cli ? "CLI results" : "Overall results");
-    LI.updateChart(primary, cli);
+    LI.updateChart(cli);
     scope.parentElement.hidden = !cli;
     $("board-select").hidden = !cli && picked.count() === data.langs.length;
-    const rows = primary === "all" && !cli ? study.aggregate : study.hosts.workstation;
+    const rows = cli ? study.hosts.workstation : LI.weights.field;
     const local = study.hosts.workstation;
     table.dataset.view = view;
     const cols = cli ? columns() : [score, ...columns()];

@@ -1,35 +1,33 @@
-<img src="site/logo.svg" width="72" alt="Agentic Language Index logo">
-
 # Agentic Language Index
 
-103 programming languages compared on the cost of building, checking and running code.
+Compare what it costs to build and run the same programs in different languages, and see which mistakes each toolchain catches.
 
-**[language-index.parkerhunt.me](https://language-index.parkerhunt.me/)**
+[Open the leaderboard](https://language-index.parkerhunt.me/) · [Try the compiler weights](https://language-index.parkerhunt.me/?m=development#chart-panel)
 
-The [overall leaderboard](https://language-index.parkerhunt.me/#overall)
-weights development at 40%, execution at 30%, checks at 20% and source
-tokens at 10%. Version 3 subtracts the weighted root mean square of the
-four category gaps from 100. It includes all three Classic scores and startup.
-Every entry has the original CLI programs, six new programs,
-two simultaneous revisions and a deliberately broken edit. Builds include
-CPU and peak memory alongside the time spent waiting.
+<p align="center">
+  <a href="https://language-index.parkerhunt.me/">
+    <img src="https://api.microlink.io?url=https://language-index.parkerhunt.me/&amp;screenshot=true&amp;fullpage=true&amp;crop=center&amp;embed=screenshot.url" alt="Agentic Language Index leaderboard" width="100%">
+  </a>
+</p>
 
-The [application trials](https://language-index.parkerhunt.me/development/)
-add incremental builds, larger inputs, diagnostics, strictness, safety
-probes, reproducible builds and verification where measured. Unknown
-evidence stays open from zero to full credit. Each missing test gets half credit for ranking. Compare the ranges or switch to the shared tests for a like-for-like
-comparison. No autonomous task success rates or prompt budgets are measured.
+<details>
+<summary><b>Read the scores</b></summary>
 
-Each device uses a local C reference. The combined score requires native
-results on all three systems and gives each one third. The
-leaderboard shows the scoring version alongside the data edition. Changing
-columns keeps the overall score and rank in view. Select a score to inspect
-its category scores. [Classic CLI](https://language-index.parkerhunt.me/?view=cli#chart-panel)
-switches the chart and table to the original ranking by speed, memory and source tokens.
-See the [overall protocol](evaluation/matched/changes/README.md) and
-[application protocol](evaluation/matched/development/README.md).
+The [overall index](https://language-index.parkerhunt.me/#overall) gives compiler costs 40% of the weight, runtime 30%, checks 20% and source tokens 10%. Select a category and a language to see how each test contributes. Drag a slider to change the balance within that category. Copy the chart link to share your settings. The full table keeps the published scores.
 
-## Explore results
+Version 3 subtracts the weighted root mean square of the four category gaps from 100. It includes all three [Classic CLI](https://language-index.parkerhunt.me/?view=cli#chart-panel) scores and startup. Each machine uses C as its reference. The combined ranking requires native results for the full field on all three machines and gives each machine equal weight.
+
+Every entry runs the CLI suite and six more programs. We time two simultaneous builds and test a deliberately broken edit. The [application trials](https://language-index.parkerhunt.me/development/) cover larger inputs, incremental builds, diagnostics, strictness, safety, reproducibility and formal verification for a subset of languages.
+
+Missing tests earn half credit. The score range shows what zero or full credit would do. Use [shared tests](https://language-index.parkerhunt.me/?view=shared#overall) to compare the same tests across languages. We don't measure autonomous task success or prompt budgets.
+
+See the [overall protocol](evaluation/matched/changes/README.md) and [application protocol](evaluation/matched/development/README.md).
+
+</details>
+
+<a id="explore-results"></a>
+<details>
+<summary><b>Explore results</b></summary>
 
 - see the leaders for speed, memory and code size, and every language in one chart
 - choose which languages every chart shows, copy a link to that exact view, and download any chart as an image or as CSV
@@ -38,7 +36,11 @@ See the [overall protocol](evaluation/matched/changes/README.md) and
 - open a language to see its version, links, all 96 results and its code
 - put two languages side by side, down to the same program in both
 
-## Run the benchmarks
+</details>
+
+<a id="run-the-benchmarks"></a>
+<details>
+<summary><b>Run the benchmarks</b></summary>
 
 Download the [overall runner](https://language-index.parkerhunt.me/development/overall.zip).
 On Linux or Apple silicon use Python 3.11 or later and installed compilers.
@@ -49,7 +51,7 @@ python3 overall.zip --check
 python3 overall.zip results C Python
 ```
 
-The following command runs the historical CLI study.
+For the historical CLI study, inspect [the installer](https://language-index.parkerhunt.me/bench.py) before running it.
 
 ```sh
 curl -fsSL https://language-index.parkerhunt.me/bench.py | python3 -I -
@@ -58,9 +60,9 @@ curl -fsSL https://language-index.parkerhunt.me/bench.py | python3 -I -
 On Linux x86-64 this times eight of the languages from checksummed downloads in
 about a minute and prints a ranked table. macOS and other Linux CPUs run C and
 Python with a C compiler. It needs Python 3.10 or later and curl. Nothing is
-installed or uploaded: the results are saved in a new folder where you run it.
+installed or uploaded. The command saves results in a new folder.
 
-Add options after the dash:
+Options go after the dash.
 
 | Option | What it does |
 |---|---|
@@ -70,7 +72,11 @@ Add options after the dash:
 | `--cpu 3` | Pin the runs to one CPU |
 | `--list` | List the language names |
 
-## Add a language
+</details>
+
+<a id="add-a-language"></a>
+<details>
+<summary><b>Add a language</b></summary>
 
 [Suggest one](https://github.com/ParkerrDev/language-index/issues/new?template=language.yml) in two minutes, or port it yourself:
 
@@ -81,7 +87,11 @@ make try NAME=my_language     # builds it and checks every answer
 
 [CONTRIBUTING.md](CONTRIBUTING.md) has the details.
 
-## Rebuild the site
+</details>
+
+<a id="rebuild-the-site"></a>
+<details>
+<summary><b>Rebuild the site</b></summary>
 
 ```sh
 git clone https://github.com/ParkerrDev/language-index
@@ -93,7 +103,11 @@ make serve   # open it at http://127.0.0.1:8000
 
 It needs Python 3.11 or later and nothing else.
 
-## Measure a new edition
+</details>
+
+<a id="measure-a-new-edition"></a>
+<details>
+<summary><b>Measure a new edition</b></summary>
 
 This runs on the maintainer's machine, which keeps every compiler.
 
@@ -122,7 +136,11 @@ creates it when Kani and CBMC are available. Set `CBMC` to choose a
 particular executable. The release check validates the native results
 before accepting them.
 
-## Layout
+</details>
+
+<a id="layout"></a>
+<details>
+<summary><b>Layout</b></summary>
 
 | Path | What it holds |
 |---|---|
@@ -132,6 +150,8 @@ before accepting them.
 | `meta/` | Links, licences and logos for each language, and a line about each program |
 | `site/` | The pages, styles and scripts |
 | `tools/` | `build.py` writes the site, `check.py` checks it, `new.py` and `try.py` start and test a port, `cycle.py` measures a new edition |
+
+</details>
 
 ## Fairness
 

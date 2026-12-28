@@ -40,9 +40,11 @@
   const wide = [...measures, startup];
   const all = langs.map(l => ({ lang: l, v: [...LI.values(l), l.st] }));
   const study = LI.data.agentic;
-  const scores = ["Score", ...Object.keys(study.groups)].map(label => ({
-    key: label.toLowerCase(), label, overall: true,
-    title: label === "Score" ? "Overall score" : label + " score",
+  const model = LI.weights;
+  model.restore(query);
+  const scores = [null, ...Object.keys(study.groups)].map(group => ({
+    key: group ? group.toLowerCase() : "score", group, label: group ? model.title(group) : "Score", overall: true,
+    title: group ? model.title(group) + " score" : "Overall score",
     score: v => v.score, text: v => fmt.score(v.score),
     note: "Missing tests get half credit.",
   }));
@@ -69,6 +71,8 @@
     const overall = new URLSearchParams(location.search);
     for (const key of ["view", "filter", "detail", "s", "q", "order", "reverse"]) if (overall.has(key)) put(key, overall.get(key));
     if (state.m && state.m !== "score") put("m", state.m);
+    model.write(put);
+    if (inspect.name && measure?.overall) put("example", langs.find(l => l.n === inspect.name).s);
     if (picked.query()) parts.push(picked.query());
     if (state.y !== "speed" || state.x !== "code") { put("y", state.y); put("x", state.x); }
     if (state.front !== "two") put("f", state.front);
@@ -117,11 +121,11 @@
     describe: value => value.toLocaleString("en-US", { maximumSignificantDigits: 5 }) + " " + unit,
   });
   const buildCosts = [
-    ["build", "Build"], ["clean", "Build + test"], ["pair", "Parallel builds"], ["edit", "After edit"],
+    ["build", "Build"], ["project", "CLI build + tests"], ["clean", "Build + test"], ["pair", "Parallel builds"], ["edit", "After edit"],
   ].flatMap(([key, title]) => ["time", "CPU", "peak"].map((suffix, i) =>
     cost(key + i, title + " " + suffix, i === 2 ? "MiB" : "ms", (_, r) => {
-      if (i && r.partial.includes(key === "build" ? "project" : key)) return null;
-      return r[key] ? r[key][i] / (i === 2 ? 1024 : 1) : null;
+      const value = model.cost(r, key, i);
+      return value == null ? null : value / (i === 2 ? 1024 : 1);
     })));
   const runtimeCosts = [
     cost("wall", "Run time", "µs", l => l.m[0] * 1000),
@@ -130,18 +134,13 @@
     cost("start", "Startup", "µs", l => l.st * 1000),
   ];
   const component = key => ({
-    key, label: ({ strictness: "Strictness", repeatability: "Reproducible builds", safety: "Safety checks",
-      diagnostics: "Diagnostics" })[key] || study.labels[key], points: true, get: (_, r) => r.partial?.includes(key) ? null : r.parts[key],
+    key, label: model.label(key), points: true, get: (_, r) => r.partial?.includes(key) ? null : r.parts[key],
     score: v => v, text: fmt.score, describe: v => fmt.score(v) + " points",
   });
-  const panels = [
-    ["Compiler", "Development", buildCosts],
-    ["Runtime", "Execution", runtimeCosts],
-    ["Checks", "Checks", []],
-  ];
-  const selected = new Map();
-  function metricPanel([title, group, costs]) {
-    const category = scores.find(m => m.label === group);
+  const panels = [["Development", buildCosts], ["Execution", runtimeCosts], ["Checks", []]];
+  const selected = new Map(), panelViews = new Map();
+  function metricPanel([group, costs]) {
+    const category = scores.find(m => m.group === group), title = category.label;
     const options = [category, ...costs, ...study.groups[group].map(component)];
     const select = el("select", { "aria-label": title + " measure" });
     select.append(new Option("Score", category.key));
@@ -159,14 +158,11 @@
       selected.set(group, m.key);
       if (m === category) {
         compactChart(box, m, chartRows(m));
-        note.textContent = {
-          Development: "Builds, tests and edits",
-          Execution: "Runtime, CPU, memory and startup",
-          Checks: "Safety, diagnostics, strictness and proofs",
-        }[group];
+        const complete = LI.picked.list().filter(l => model.result(l.n, group).coverage >= 99.999).length;
+        note.textContent = (model.changed(group) ? "Custom · " : "") + complete + " of " + picked.count() + " fully measured";
         return;
       }
-      const source = m.points && device === "all" ? study.aggregate : study.hosts.workstation;
+      const source = m.points ? model.field : study.hosts.workstation;
       const rows = langs.filter(l => source[l.n]).map(lang => ({ lang, v: m.get(lang, source[lang.n]) }))
         .filter(r => Number.isFinite(r.v));
       const measured = rows.filter(r => picked.has(r.lang));
@@ -180,19 +176,25 @@
       const ties = measured.filter(r => r.v === top[0].v).length;
       if (ties > 1) note.textContent += " · " + ties + " tied for first";
     }
+    const editor = LI.weightEditor(group, weightsChanged);
+    panelViews.set(group, switchToScore => {
+      if (switchToScore) select.value = category.key;
+      editor.refresh();
+      show();
+    });
     select.addEventListener("change", show);
     show();
-    return el("div", { class: "panel" }, el("div", { class: "metric-head" },
-      el("h2", { text: title }), select), note, box);
+    return el("div", { class: "panel category", id: category.key }, el("div", { class: "metric-head" },
+      el("h2", { text: title }), select), note, box, editor.node);
   }
 
   function leaders(classic) {
     const top = chartRows(classic ? measures[0] : scores[0]).filter(r => picked.has(r.lang)).slice(0, 10);
     const list = $("leaders");
     list.closest("figure").hidden = !top.length;
-    const category = classic ? "in Classic CLI" : "overall";
+    const category = classic ? "in Classic CLI" : model.changed() ? "with custom weights" : "overall";
     $("leaders-title").textContent = picked.count() === langs.length
-      ? "Top " + top.length + " " + category : (classic ? "Classic CLI scores" : "Overall scores");
+      ? "Top " + top.length + " " + category : (classic ? "Classic CLI scores" : model.changed() ? "Custom scores" : "Overall scores");
     list.style.setProperty("--rows", Math.ceil(top.length / 2));
     list.replaceChildren(...top.map(({ lang, v }) => {
       const rank = classic ? lang.r : v.rank;
@@ -224,49 +226,91 @@
         el("p", { class: "sub", text: note }), box);
     });
     $("highlights").hidden = !picked.count();
+    $("weight-guide").hidden = classic;
+    panelViews.clear();
     $("benchmarks").replaceChildren(...cards, ...(classic ? [] : panels.map(metricPanel)));
   }
 
   // Every language ------------------------------------------------------------
-  let measure, rows = [], shown = [], device, baseRow;
+  let measure, rows = [], shown = [], baseRow;
+  let editor;
+  const inspect = {
+    name: langs.find(l => l.s === query.get("example"))?.n,
+    first: () => rows.find(r => picked.has(r.lang))?.lang.n,
+    select(name) { this.name = name; this.mark(); sync(); },
+    mark() {
+      $("chart").querySelector(".inspected")?.classList.remove("inspected");
+      const index = shown.findIndex(r => r.lang.n === this.name);
+      if (index >= 0) $("chart").querySelectorAll(".col")[index]?.classList.add("inspected");
+    },
+  };
+  const custom = () => measure.overall && model.changed(measure.group);
+  const chartTitle = () => measure.title + (custom() ? " · Custom" : "");
   const place = LI.rail($("chart"));
-  const rank = (lang, i) => measure.key === "index" ? lang.r : measure.key === "score" ? rows[i].v.rank : i + 1;
+  const rank = (lang, i) => measure.key === "index" ? lang.r : measure.overall ? rows[i].v.rank : i + 1;
   const updatePicker = LI.selector($("chart-select"), () => rows.map(r => r.lang), rank);
   const chartNote = () => (measure.overall ? "Stripes show half credit for missing tests." : measure.note)
     + (look.ref ? " The dashed line marks C." : "");
   function legend() {
     const note = el("span", { text: measure.note, class: measure.overall ? "striped" : null });
     const ref = el("span", { class: "baseline", text: "C reference" });
-    $("chart-note").replaceChildren(note, ...(look.ref ? [ref] : []));
+    const reset = el("button", { type: "button", class: "linkish", text: "Reset all weights",
+      onclick: () => { model.reset(); weightsChanged(); $("chart-measure").querySelector('[aria-selected=true]').focus(); } });
+    reset.disabled = !model.changed();
+    $("chart-note").replaceChildren(note, ...(look.ref ? [ref] : []), ...(measure.overall ? [reset] : []));
   }
   function draw() {
-    $("chart-title").textContent = measure.title;
+    $("chart-title").textContent = chartTitle();
+    $("published-note").hidden = !measure.overall || !model.changed();
     legend();
     shown = chart($("chart"), rows.filter(r => picked.has(r.lang)), measure, { base: baseRow, look });
+    if (measure.group) inspect.mark();
     updatePicker();
     place();
   }
   function chartRows(m) {
     if (!m.overall) return all;
-    const source = device === "all" ? study.aggregate : study.hosts[device];
-    return langs.filter(l => source[l.n]).map(lang => {
-      const record = source[lang.n];
-      return { lang, v: m.key === "score" ? record : record.groups[m.label] };
-    }).sort((a, b) => source[a.lang.n].rank - source[b.lang.n].rank || a.lang.n.localeCompare(b.lang.n));
+    const ordered = langs.filter(l => model.field[l.n]).map(lang => ({
+      lang, v: model.result(lang.n, m.group),
+    })).sort((a, b) => b.v.score - a.v.score || a.lang.n.localeCompare(b.lang.n));
+    let place = 0;
+    return ordered.map(({ lang, v }, i) => {
+      if (!i || v.score.toFixed(2) !== ordered[i - 1].v.score.toFixed(2)) place = i + 1;
+      return { lang, v: { ...v, rank: v.rank ?? place } };
+    });
   }
+  function rankChart() {
+    const source = chartRows(measure);
+    baseRow = source.find(r => r.lang === base).v;
+    rows = measure.overall ? source :
+      source.slice().sort((a, b) => measure.score(b.v, baseRow) - measure.score(a.v, baseRow));
+    draw();
+  }
+  function weightsChanged(group) {
+    editor?.refresh();
+    for (const [name, refresh] of panelViews) if (!group || group === name) refresh(!!group);
+    leaders(false);
+    const left = $("chart").scrollLeft;
+    rankChart();
+    $("chart").scrollLeft = left;
+    if (!document.activeElement.matches(".weight-row input")) sync();
+  }
+  document.addEventListener("change", e => {
+    if (e.target.matches(".weight-row input")) sync();
+  });
   function chooseMeasure(m) {
     measure = m;
     state.m = m.key;
-    const source = chartRows(m);
-    baseRow = source.find(r => r.lang === base).v;
-    rows = source.slice().sort((a, b) => m.score(b.v, baseRow) - m.score(a.v, baseRow));
-    draw();
+    rankChart();
+    editor = m.group ? LI.weightEditor(m.group, weightsChanged, inspect) : null;
+    $("weight-panel").hidden = !editor;
+    $("weight-panel").replaceChildren(...(editor ? [editor.node] : []));
+    place();
     sync();
   }
   // The table sets the index. Sorting its columns leaves the chart alone.
-  LI.updateChart = (key, classic) => {
-    if (device === key && Boolean(measure.overall) === !classic) return;
-    device = key;
+  LI.updateChart = classic => {
+    if (measure && Boolean(measure.overall) === !classic) return;
     highlights(classic);
     const options = classic ? wide : scores;
     const active = options.find(m => m.key === state.m) || options[0];
@@ -294,7 +338,7 @@
     saving("image", "Download image", async () => {
       if (!shown.length) return null;
       LI.download(named(measure.key) + ".png", await Shot.bars({
-        title: measure.title, note: chartNote(), foot,
+        title: chartTitle(), note: chartNote(), foot,
         rows: shown, measure, look, ref: measure.score(baseRow, baseRow),
       }));
       return "Image saved";
@@ -302,10 +346,12 @@
     tool("data", "Download data", () => {
       if (!shown.length) return null;
       if (measure.overall) {
-        LI.csv(named(measure.key) + ".csv",
-          ["index_version", "measure", "place", "language", "score", "lower_bound", "upper_bound", "measured_percent"],
+        const keys = custom() ? Object.keys(study.groups).flatMap(group => study.groups[group]) : [];
+        const weights = custom() ? Object.keys(study.groups).flatMap(group => model.values(group).map(w => w / 10)) : [];
+        LI.csv(named(measure.key + (custom() ? "-custom" : "")) + ".csv",
+          ["index_version", "measure", "place", "language", "score", "lower_bound", "upper_bound", "measured_percent", ...keys.map(k => "weight_percent_" + k)],
           shown.map(({ lang, v }) => [study.version, measure.key, rank(lang, rows.findIndex(r => r.lang === lang)),
-            lang.n, v.score, v.low, v.high, v.coverage]));
+            lang.n, v.score, v.low, v.high, v.coverage, ...weights]));
       } else LI.csv(named(measure.key) + ".csv",
         ["place", "language", "version", "index", "speed_score", "memory_score", "code_score", "ms_per_run", "peak_mib", "tokens_per_program", "startup_ms"],
         shown.map(({ lang, v }, i) => [i + 1, lang.n, lang.v, ...v.slice(0, 4), v[4], +(v[5] / 1024).toFixed(3), v[6], v[7]]));
@@ -384,7 +430,7 @@
       { key: "startup", label: "Startup", long: "Startup (ms, log)", log: true, get: l => l.st, text: milliseconds },
       { key: "build", label: "Build time", long: "Build time (ms, log)", log: true, get: l => build(l).build?.[0], text: milliseconds },
       { key: "buildMemory", label: "Build memory", long: "Build peak (MiB, log)", log: true,
-        get: l => build(l).partial.includes("project") ? null : build(l).build?.[2] / 1024, text: v => v < 1 ? fmt.tok(v * 1024) + " KiB" : fmt.mbn(v * 1024) + " MiB" },
+        get: l => model.cost(build(l), "build", 2) / 1024, text: v => v < 1 ? fmt.tok(v * 1024) + " KiB" : fmt.mbn(v * 1024) + " MiB" },
     ];
     const axis = key => axes.find(a => a.key === key);
     const three = ["speed", "memory", "code"].map(axis);
@@ -613,7 +659,7 @@
     setMode(state.front);
   })();
 
-  picked.watch(() => { highlights(!measure.overall); draw(); sync(); });
+  picked.watch(() => { highlights(!measure.overall); editor?.filter(); draw(); sync(); });
 
   // Not measured ----------------------------------------------------------------
   const groups = new Map();
