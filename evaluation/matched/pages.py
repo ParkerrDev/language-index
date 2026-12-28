@@ -165,10 +165,9 @@ def headline(path, page, data):
         if note := batch_note(data, local=True):
             heading += f'<p>{note}</p>'
         heading += skipped(data.get("excluded", []))
-        heading += ('<p>These CLI scores cover one Linux machine. '
-                    '<a href="https://language-index.parkerhunt.me/development/">Compare edit times, '
-                    'build resources, application speed and verification by device</a> '
-                    'on the <a href="https://language-index.parkerhunt.me/">Agentic Language Index</a>.</p>')
+        heading += ('<p>These historical CLI scores cover one Linux machine. '
+                    '<a href="https://language-index.parkerhunt.me/">See the overall Agentic Language Index</a> '
+                    'for build costs, simultaneous work, execution, source tokens and compiler checks by device.</p>')
         return replace_between(
             page, "<!-- matched:begin -->", "<!-- matched:end -->", heading
         )
@@ -177,12 +176,12 @@ def headline(path, page, data):
     when = datetime.fromisoformat(date).strftime("%d %b %Y %H:%M")
     note = batch_note(data)
     summary = (
-        '<div class="index-intro"><div class="label">Agentic Language Index</div>'
+        '<div class="index-intro"><div class="label">Historical CLI leaderboard</div>'
         f'<h2 id="matched-title">{tasks} programs. <span>{count} implementations.</span></h2>'
         "<p>Each implementation runs the same algorithms on the same inputs. "
         'Time, peak memory and source tokens count equally. C sets the baseline at 50 points.</p>'
-        '<div class="bench-links"><a href="https://language-index.parkerhunt.me/">Agentic Language Index site</a>'
-        '<a href="https://language-index.parkerhunt.me/development/">Development benchmarks</a>'
+        '<div class="bench-links"><a href="https://language-index.parkerhunt.me/">Overall Agentic Language Index</a>'
+        '<a href="https://language-index.parkerhunt.me/development/">Application trials</a>'
         '<a href="leaderboard.html#matched">CLI leaderboard</a>'
         '<a href="leaderboard.html#pareto">Pareto frontier</a><a href="leaderboard.html#compare">Head to head</a>'
         '<a href="leaderboard.html#run">Run locally</a></div>'

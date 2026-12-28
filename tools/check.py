@@ -2,7 +2,9 @@
 """Check the built site: every page, link, data file and source is present and consistent."""
 
 import hashlib
+import gzip
 import json
+from math import isclose
 import re
 import sys
 import zipfile
@@ -18,6 +20,71 @@ def need(ok, what):
         errors.append(what)
 
 
+def check_overall(langs, summary):
+    home = (DIST / "index.html").read_text()
+    inline = json.loads(re.search(r'<script id="data" type="application/json">(.+?)</script>', home)[1])
+    study = json.loads((DIST / "data/overall.json").read_text())
+    need(study == inline["agentic"] and langs == inline["langs"], "overall table differs from download")
+    need(home.index('id="overall"') < home.index('id="cli"'), "overall results must lead")
+    need(summary["snapshotLabel"] in home and summary["snapshot"] in home, "overall snapshot")
+    need(study["version"] == summary["studyVersion"] and sum(study["weights"].values()) == 100, "overall weights")
+    hosts = study["hosts"]
+    need(set(hosts["workstation"]) == {l["n"] for l in langs}, "incomplete overall field")
+    trials = DIST / "data/changes" / str(summary["edition"]) / "workstation.json.gz"
+    submitted = json.loads(gzip.decompress(trials.read_bytes()))["rows"]
+    need(summary["shared"] == summary["programs"] + len(study["workloads"]), "shared program count")
+    for l in langs:
+        row = hosts["workstation"][l["n"]]
+        need(all(row[k] == v for k, v in l["overall"].items()), "inconsistent language score")
+        slug = l["s"]
+        source = json.loads((DIST / f"data/code/changes/{slug}.json").read_text())
+        need(hashlib.sha256(source["text"].encode()).hexdigest() ==
+             submitted[l["n"]]["lanes"][0]["sources"][source["file"]], "different displayed source")
+        expected = {f"{slug}/{lane['threshold']}/{file}": digest for lane in submitted[l["n"]]["lanes"]
+                    for file, digest in lane["sources"].items()}
+        with zipfile.ZipFile(DIST / f"sources/changes/{slug}.zip") as bundle:
+            need({p: hashlib.sha256(bundle.read(p)).hexdigest() for p in bundle.namelist()} == expected,
+                 "source archive differs from measured sources for " + slug)
+    for role, rows in hosts.items():
+        need((DIST / "data/changes" / str(summary["edition"]) / (role + ".json.gz")).is_file(), "missing raw trials")
+        need(all(rows["C"]["parts"][key] == 50 for key in study["common"] if key != "defect"),
+             "reference cost scores for " + role)
+        for name, row in rows.items():
+            need(0 <= row["low"] <= row["score"] <= row["high"] <= 100, name + " invalid bounds")
+            best, worst = row["possibleRank"]
+            need(1 <= best <= row["rank"] <= worst <= len(rows), name + " invalid rank range")
+            need(isclose(row["high"] - row["low"], 100 - row["coverage"], abs_tol=1e-8), "coverage width")
+            need(isclose(row["score"], (row["low"] + row["high"]) / 2), "midpoint")
+            need(set(row["runs"]) == set(study["workloads"]), "missing fresh task")
+            need(row["programScores"].keys() == row["runs"].keys() and
+                 isclose(sum(row["programScores"].values()) / len(row["runs"]), row["parts"]["fresh"]),
+                 "new program scores")
+            if "pair" in row["partial"]:
+                need(row["pairCores"] is None, "unknown parallel resource cost")
+            else:
+                need(isclose(row["pairCores"] * row["pairElapsed"], row["pair"][1]), "parallel CPU use")
+            probe = row["probe"]
+            need(row["parts"]["defect"] == (50 * (probe["identifier"] + probe["located"])
+                                            if probe["rejected"] else 0), "diagnostic score")
+    complete = set.intersection(*(set(hosts.get(k, {})) for k in study["devices"]))
+    need(complete == set(study["aggregate"]), "invalid combined field")
+    for name, combined in study["aggregate"].items():
+        for key in ("score", "low", "high", "coverage", "common"):
+            need(isclose(combined[key], sum(hosts[k][name][key] for k in study["devices"]) /
+                         len(study["devices"])), "unequal device weight")
+    with zipfile.ZipFile(DIST / "development/overall.zip") as package:
+        manifest = json.loads(package.read("manifest.json"))
+        config = json.loads(package.read("edition.json"))
+        need(config["edition"] == summary["edition"] and config["seed"] == study["seed"], "portable edition")
+        need("__main__.py" in manifest and "evaluation/matched/development/programs/suite.c" in manifest,
+             "missing native entry point or application")
+        need(set(manifest) == set(package.namelist()) - {"manifest.json"}, "portable manifest")
+        for p, digest in manifest.items():
+            need(hashlib.sha256(package.read(p)).hexdigest() == digest, "portable runner mismatch " + p)
+    for key in re.findall(r'\$\("([a-z-]+)"\)', (DIST / "overall.js").read_text()):
+        need(f'id="{key}"' in home, f"overall.js needs #{key}")
+
+
 def main():
     index = json.loads((DIST / "data/index.json").read_text())
     scopes = json.loads((DIST / "data/scopes.json").read_text())
@@ -29,6 +96,7 @@ def main():
     base = next(l for l in langs if l["n"] == "C")
     need(base["x"] == [50.0] * 4, "C is the baseline at 50")
     if summary["edition"] >= 17:
+        check_overall(langs, summary)
         dev = (DIST / "development/index.html").read_text()
         inline = json.loads(re.search(r'<script id="data" type="application/json">(.+?)</script>', dev)[1])
         study = inline["development"]

@@ -9,7 +9,7 @@ site:
 
 # Validate every archive, replay the scores, rebuild and check the site.
 check:
-	$(PYTHON) -B -m unittest evaluation.matched.development.test_study
+	$(PYTHON) -B -m unittest evaluation.matched.development.test_study evaluation.matched.changes.test_overall
 	$(PYTHON) -B -m evaluation.matched.publish
 	$(PYTHON) -B tools/build.py
 	$(PYTHON) -B tools/check.py

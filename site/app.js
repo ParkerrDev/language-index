@@ -377,8 +377,9 @@ const LI = (() => {
     try { localStorage.setItem("theme", html.dataset.theme); } catch {}
   });
   const find = document.getElementById("find");
-  let all = data.langs || null;
-  if (!all) find.addEventListener("focus", () => load("index.json").then(d => { all = d.languages; find.dispatchEvent(new Event("input")); }), { once: true });
+  const ranked = rows => rows.map(l => ({ ...l, r: l.overall.rank })).sort((a, b) => a.r - b.r);
+  let all = data.langs ? ranked(data.langs) : null;
+  if (!all) find.addEventListener("focus", () => load("index.json").then(d => { all = ranked(d.languages); find.dispatchEvent(new Event("input")); }), { once: true });
   suggest(find, find.parentElement, () => all || [], l => { location.href = root + "languages/" + l.s + "/"; }, { max: 8 });
   addEventListener("keydown", e => {
     if (e.key === "/" && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); find.focus(); }

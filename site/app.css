@@ -367,7 +367,8 @@ table.plain .num{text-align:right}
   .trio{grid-template-columns:1fr}
   .tiles,.duel{grid-template-columns:repeat(2,1fr)}
   .families{grid-template-columns:1fr}
-  .split{grid-template-columns:1fr}
+  .split{grid-template-columns:minmax(0,1fr)}
+  .code header{flex-wrap:wrap;gap:6px}
   .side{position:static;max-height:220px;border:1px solid var(--line);border-radius:var(--r);padding:12px}
   .code-pair{grid-template-columns:1fr}
   .steps{grid-template-columns:1fr}
@@ -448,4 +449,29 @@ table.plain .num{text-align:right}
  .intro,.intro.small{padding:24px 0 4px}
  .intro .meta,.intro .actions{margin-top:14px}
  .tiles.duel{grid-template-columns:1fr}
+}
+
+/* The line spans unknown points. The dot marks the sorting midpoint. */
+.overall-intro h1{max-width:none}
+#overall .study-scroll{min-height:170px;max-height:clamp(360px,60vh,740px)}
+#overall .interval{display:inline-grid;min-width:96px;gap:5px}
+#overall .interval b{font-weight:600}
+#overall .interval i{position:relative;height:4px;border-radius:3px;background:var(--line)}
+#overall .interval i::before,#overall .interval i::after{content:"";position:absolute;border-radius:3px}
+#overall .interval i::before{left:var(--lo);right:calc(100% - var(--hi));inset-block:0;background:var(--neutral)}
+#overall .interval i::after{left:calc(var(--mid) - 3px);top:-1px;width:6px;height:6px;background:var(--ink)}
+#overall .rank{min-width:3ch}
+#overall .sub a{white-space:normal}
+#overall .panel-head>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:720px){
+ .overall-intro .meta{gap:3px 10px;margin:9px 0}
+ .overall-intro .meta span{border:0;padding:0;font-size:12px}
+ .overall-intro .meta span:nth-child(2){order:1;flex-basis:100%}
+ .overall-intro .lede{font-size:16px;margin-top:8px}
+ #overall .interval{min-width:65px}
+ #overall .who{white-space:normal;min-width:96px;max-width:135px}
+ #overall .controls{flex:1}
+ #overall .controls .search,#overall .controls input{flex:1;min-width:0;width:100%}
+ #overall .toolbar{align-items:stretch;flex-direction:column}
+ #overall .seg{justify-content:center}
 }

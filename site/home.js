@@ -57,6 +57,8 @@
   function address() {
     const parts = [];
     const put = (k, v) => parts.push(k + "=" + encodeURIComponent(v).replace(/%2C/g, ",").replace(/%3A/g, ":"));
+    const overall = new URLSearchParams(location.search);
+    for (const key of ["device", "view", "filter", "metric", "single"]) if (overall.has(key)) put(key, overall.get(key));
     if (state.m !== "index") put("m", state.m);
     if (picked.query()) parts.push(picked.query());
     if (state.scope) put("s", state.scope);

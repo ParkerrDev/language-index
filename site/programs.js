@@ -2,12 +2,22 @@
 
 (() => {
   const { el, fmt, measures, chart, tabs, picker, load, root } = LI;
-  const { langs, programs, families } = LI.data;
+  const { programs, families } = LI.data;
+  const langs = LI.data.langs.map(l => ({ ...l, r: l.overall.rank })).sort((a, b) => a.r - b.r);
   const $ = id => document.getElementById(id);
   const query = new URLSearchParams(location.search);
   let program = programs.find(p => p.id === query.get("p")) || programs[0];
-  let lang = langs.find(l => l.s === query.get("l")) || langs[0];
-  let measure = measures[0];
+  let lang = langs.find(l => l.s === query.get("l")) || langs.find(l => l.n === "C");
+  const execution = [
+    { key: "index", label: "Execution", note: "Time, CPU and peak memory count equally. Higher is better.",
+      score: v => v[0], text: v => v[0].toFixed(2) },
+    ...["Time", "CPU", "Memory"].map((label, i) => ({
+      key: label, label, note: i === 2 ? "Peak memory in KiB. Taller is smaller." : "Milliseconds. Taller is faster.",
+      score: (v, c) => LI.against(v[i + 1], c[i + 1]),
+      text: v => i === 2 ? fmt.tok(v[3]) : v[i + 1].toFixed(3),
+    })),
+  ];
+  let measure;
 
   const links = new Map();
   $("program-list").replaceChildren(...Object.entries(families).flatMap(([family, ids]) => [
@@ -22,13 +32,36 @@
   ]));
 
   const choose = picker($("program-lang"), langs, lang, l => { lang = l; draw(); }, true);
-  tabs($("program-measure"), measures, "index", m => { measure = m; draw(); });
+
+  async function newProgram(selected, language) {
+    const rows = (await load("overall.json")).hosts.workstation;
+    if (selected !== program || language !== lang) return;
+    const value = l => [rows[l.n].programScores[selected.id], ...rows[l.n].runs[selected.id]];
+    chart($("program-chart"), langs.map(l => ({ lang: l, v: value(l) })), measure, {
+      pick: l => { lang = l; choose.show(l); draw(); },
+    });
+    const source = await load("code/changes/" + language.s + ".json");
+    if (selected !== program || language !== lang) return;
+    const [points, wall, cpu, peak] = value(language);
+    $("program-code-note").textContent = language.n + " · " + points.toFixed(2) + " points · " +
+      wall.toFixed(3) + " ms · " + cpu.toFixed(3) + " ms CPU · " + fmt.tok(peak) + " KiB peak. Source file before the edits.";
+    $("program-code").replaceChildren(LI.code(language, source.file, source.text, [
+      el("a", { class: "btn", href: root + "sources/changes/" + language.s + ".zip", download: true, text: "All revisions" }),
+      el("a", { class: "btn", href: root + "languages/" + language.s + "/#overall", text: "Results" }),
+    ]));
+  }
 
   async function draw() {
+    const options = program.fresh ? execution : measures;
+    if (!options.includes(measure)) {
+      measure = options[0];
+      tabs($("program-measure"), options, "index", m => { measure = m; draw(); });
+    }
     history.replaceState(null, "", `?p=${program.id}&l=${lang.s}`);
     for (const [id, a] of links) a.toggleAttribute("aria-current", id === program.id);
     $("program-title").textContent = program.title;
     $("program-does").textContent = (program.does ? program.does + " " : "") + measure.note;
+    if (program.fresh) return newProgram(program, lang);
     const mine = [program, lang];
     const scopes = await load("scopes.json");
     if (mine[0] !== program) return;

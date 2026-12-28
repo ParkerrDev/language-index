@@ -2,13 +2,15 @@
 
 (() => {
   const { el, fmt, against, logo, picker, load, tool } = LI;
-  const { langs, programs, families } = LI.data;
+  const { programs, families } = LI.data;
+  const langs = LI.data.langs.map(l => ({ ...l, r: l.overall.rank })).sort((a, b) => a.r - b.r);
   const $ = id => document.getElementById(id);
   const query = new URLSearchParams(location.search);
   const by = slug => langs.find(l => l.s === slug);
   const c = langs.find(l => l.n === "C");
-  let a = by(query.get("a")) || langs[0];
-  let b = by(query.get("b")) || (a === c ? langs[0] : c);
+  const first = langs.find(l => l.overall.rank === 1);
+  let a = by(query.get("a")) || first;
+  let b = by(query.get("b")) || (a === c ? langs.find(l => l !== c) : c);
   let program = programs.some(p => p.id === query.get("p")) ? query.get("p") : programs[0].id;
 
   const select = $("program");
@@ -35,6 +37,14 @@
   async function draw() {
     history.replaceState(null, "", `?a=${a.s}&b=${b.s}&p=${program}`);
     $("duel").replaceChildren(
+      tile("Overall", l => l.overall.score.toFixed(2),
+        l => l.overall.low > (l === a ? b : a).overall.high ? 1 : 0),
+      tile("Possible range", l => l.overall.low.toFixed(2) + " to " + l.overall.high.toFixed(2), () => 0),
+      tile("Coverage", l => Number(l.overall.coverage.toFixed(1)) + "%", () => 0),
+      tile("Clean build and check", l => fmt.ms(l.overall.clean[0]), l => -l.overall.clean[0]),
+      tile("Simultaneous builds", l => fmt.ms(l.overall.pair[0]), l => -l.overall.pair[0]),
+      tile("Simultaneous CPU", l => l.overall.partial.length ? "N/A" : fmt.ms(l.overall.pair[1]),
+        l => l.overall.partial.length ? NaN : -l.overall.pair[1]),
       tile("CLI index", l => fmt.score(l.x[0]), l => l.x[0]),
       tile("Speed", l => fmt.ms(l.m[0]), l => l.x[1]),
       tile("Memory", l => fmt.mem(l.m[2]), l => l.x[2]),

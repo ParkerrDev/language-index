@@ -1,4 +1,32 @@
-<section class="intro small"><h1>Method</h1><p class="lede"><a href="../development/#scoring">Development scoring</a> covers edits, builds, diagnostics, verification and larger applications. This page explains the historical CLI index.</p><p class="lede">One definition of each program, written out in every language, run under the same rules, and every answer checked.</p></section>
+<section class="intro small" id="overall"><h1>How the index works</h1>
+<p class="lede">The overall score combines time spent waiting for builds, execution costs, source length and checks that help catch mistakes.</p></section>
+<div class="prose">
+<h2>Overall score</h2>
+<p>These weights are a judgment about development work. No model wrote, debugged or retried the programs during the timed runs. Source tokens measure submitted code. They cannot tell us how many tokens an agent would spend solving a task.</p>
+<ul>{{weights}}</ul>
+<p>For each cost we use <code>100 × C / (C + cost)</code> on the same machine. We average elapsed time, CPU time and peak resident memory scores equally. CLI programs count equally within families, and families count equally. Each new program counts equally within its suite. We count the complete CLI source including the driver, and all submitted application files, using three tokenizers.</p>
+<h3>What missing results mean</h3>
+<p>A measured failure gets zero for that check. A missing check stays open from zero to full credit at its original weight. We sort by the midpoint and show the entire range. Possible rank compares each language’s best score with every other minimum, then its worst with every other maximum. The ranges exclude timing noise. Coverage shows the fraction of the score backed by measurements. The shared tests view compares the common workloads at their relative weights.</p>
+<p>Every entry has a broken edit test. We replace the first billing threshold with an undefined name in the working project. For compiled ports we stop after the build. For scripts we run the changed branch. Rejection earns half credit if the message contains the missing name and half if it identifies the edited line. The timing shows one attempt and carries no points. Messages can echo code or use a format the recognizer misses. Some languages treat the change as a syntax error.</p>
+<p>The larger <a href="../development/#scoring">application study</a> covers {{apps}} ports on the workstation. It adds clean and incremental builds, two simultaneous edits, application execution, source tokens and further checks. Repeated answers test observable determinism. Matching binaries test reproducibility separately. Input handling and a bad index cover narrow safety cases. Unused bindings and discarded expressions test strictness. Neither proves memory safety or catches every inefficient algorithm. A proof must verify a helper and reject its faulty version. It says nothing about an entire language.</p>
+<h3>Build costs</h3>
+<p>The original project cost adds one release build to one typical launch per program. The new project starts from an empty folder and ends with a checked invoice. Two simultaneous workers then build different revisions in fresh folders. Each has its own required answer. Installed dependencies and shared caches can be warm. An interpreter goes straight to execution. The application study measures incremental rebuilds in existing folders.</p>
+<p>The new suite measures one clean build and one pair per toolchain. Their timing can move with other work on the machine. The same release recipes as the CLI study apply, including single-worker settings for Go, .NET and Swift. Large dependency trees can behave differently.</p>
+<p>The pair uses the slower sum of timed commands, the sum of both workers’ CPU times and the larger process peak. Pair elapsed includes adapter work. Pair cores divides measured CPU by this full interval to estimate average logical cores used by the commands. It is descriptive and receives no extra points. Nim uses a project-local object cache after two simultaneous builds collided in its default directory.</p>
+<p>A process peak can miss simultaneous allocations and detached workers. For Bazel the score leaves build CPU and memory unknown because the client delegates compilation to a server. These counters do not measure desktop responsiveness.</p>
+<h3>New programs</h3>
+<p>The same generators translate {{fresh}} additional programs for the full field. Each revision must pass {{cases}} cases. After a warmup we use the median of {{repeats}} fresh processes per original program in this set. Each changed revision also runs every program. The seed changes inputs and billing rules. Wrong or stale answers invalidate the result.</p>
+<ul>{{workloads}}</ul>
+<p>New inputs alone cannot prevent optimization for public tasks. The CLI archive also seeds a separate audit with {{extra}} additional answer checks.</p>
+<h3>Devices</h3>
+<p>Strixy is the full field. Other machines show only available ports. An overall average requires native builds and execution on Strixy, Jarvis and the Mac. Each contributes one third of its normalized score. The two Linux systems together carry twice the weight of the Mac. A cross-built binary can supply runtime evidence only. No result is copied from another machine.</p>
+<p>The portable runner reuses the full CLI sources. It takes a median after warmup and reads the process peak at exit. The workstation uses the original two-session timings and separate peak samples. OS, compiler version, system load and measurement method can all affect differences between devices. See the raw files for the machine and tool versions. Strixy reported {{risks}} in the CLI run.</p>
+<p><a href="../data/overall.json">Overall scores</a> · {{changes}} · <a href="{{repo}}/tree/master/evaluation/matched/changes">Protocol and replay</a></p>
+<h3 id="native">Run the overall benchmark locally</h3>
+<p>Download the <a href="../development/overall.zip">native runner for this edition</a>. It uses installed tools on Linux or Apple silicon and saves three records locally. You need Python 3.11 or later, <code>cc</code> and <code>gcc</code>. Inspect the package and run <code>python3 overall.zip --check</code> to see supported languages. Use a new output folder.</p>
+<pre><code>python3 overall.zip results C Python</code></pre>
+<h2 id="cli">Historical command-line index</h2>
+</div>
 
 <div class="steps">
 <div><b>1. Same programs</b><span>{{programs}} small programs in {{families}} families. Each language's version is generated from one shared definition, so the algorithm never differs.</span></div>
@@ -17,7 +45,7 @@
 <li><b>Code size</b>: tokens of the program's source, averaged over three public tokenizers.</li>
 </ul>
 <p>A program's index is the mean of those three. A language's index is the mean over all {{programs}} programs. Adding or removing another language never changes a score, because every score is measured against C alone.</p>
-<p>Startup time is measured separately and is not part of the index.</p>
+<p>Launches include startup. The standalone startup measurement carries no additional weight.</p>
 
 <h2>Keeping it fair</h2><p>After timing, the digest of the finished trials seeds extra cases for every program. Replay checks them alongside the fixed audit inputs. The program definitions are public, so optimization for known algorithms remains possible.</p>
 <p>Download this edition's <a href="../data/checks/{{run}}">extra answer checks</a> and <a href="../data/startup/{{run}}">startup trials</a>.</p>
@@ -29,16 +57,16 @@
 <li>The site is run by the author of Metal, which is ranked here. That is why every source file, input, answer and timing is published, and why the build that produces this site is public.</li>
 </ul>
 
-<h2>What this does not tell you</h2>
+<h2>Limits of the CLI study</h2>
 <ul>
 <li>These are small programs that start, answer and exit. Languages with a heavy runtime pay their startup on every run.</li>
-<li>One machine: {{cpu}}. During this edition's run the host recorded: {{risks}}.</li>
+<li>The CLI rankings come from one machine with a {{cpu}}. The host recorded {{risks}}.</li>
 <li>One implementation per language. A different compiler or flags would move the numbers.</li>
-<li>Code size counts tokens, not readability or how long the code took to write.</li>
+<li>Code size counts tokens. Readability and development time are unknown.</li>
 {{volume}}</ul>
 
-<h2>Editions</h2>
-<p>Each time the field changes, every language is timed again together. Edition {{edition}} finished on {{date}} with {{launches}} timed runs, from revision <span class="hash">{{revision}}</span>.</p>
+<h2>CLI editions</h2>
+<p>Each time the field changes, every language is timed again together. CLI edition {{edition}} finished on {{date}} with {{launches}} timed runs, from revision <span class="hash">{{revision}}</span>.</p>
 <p>Edition 8 keeps the 84 languages of edition 7 and changes two things. Metal's programs use its short procedures, a form added to the language after edition 7 because of its code size result, and its driver writes its output once. Memory is read exactly: before, every small program read about 0.5 MB, which was the timer's own size. The <a href="{{repo}}/blob/master/evaluation/matched/edition8.md">edition 8 notes</a> give the reasons and the evidence. Edition 7 stays in the table below.</p>
 <p>Edition 9 adds Goose, Ultraviolet, VibeLang, Idris and F*, and the community submissions Sweat and BuildLang, for 91 languages, and takes two changes from Omega's author: the newest compiler its repository commits, and a driver that finds the program by halving, as Metal's has since edition 8. Bend is left out: its only integer type is unsigned 32-bit, and 20 of the 96 programs need negative values or values past 2^32. Rattle has no newer commit, so it runs the same build again. The <a href="{{repo}}/blob/master/evaluation/matched/edition9.md">edition 9 notes</a> pin every version.</p>
 <p>Edition 10 adds <a href="https://vlang.io/">V</a> and reruns all 92 entries. The <a href="{{repo}}/blob/master/evaluation/matched/edition10.md">edition 10 notes</a> describe the production build and measurement plan.</p>
@@ -52,7 +80,7 @@
 <table class="plain"><thead><tr><th>Edition</th><th>Finished</th><th class="num">Languages</th><th>Data</th><th>SHA-256</th></tr></thead><tbody>{{history}}</tbody></table>
 </div>
 
-<h2 id="run">Run it yourself</h2>
+<h2 id="run">Run the CLI study</h2>
 <p>One command times {{kit}} of the languages on your machine in about a minute. Nothing is installed or uploaded.</p>
 <div class="command"><code>curl -fsSL {{origin}}/bench.py | python3 -I -</code><button class="btn" type="button" data-copy>Copy</button></div>
 <p>To rebuild this site from the published trials and replay every score:</p>

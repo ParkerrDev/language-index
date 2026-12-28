@@ -80,6 +80,12 @@ def study():
             if path.is_file()
             else None
         )
+    if EDITION >= 17:
+        from .changes import overall, replay
+        devices, finished, sources = replay.load(DATA / "changes" / str(EDITION), (RUNS / name).read_bytes(),
+                                                 data, payload["development"], table, payload["builds"])
+        payload["changeSources"] = sources
+        payload["agentic"] = overall.study(devices, finished, payload["development"], table["complete"])
     return payload
 
 

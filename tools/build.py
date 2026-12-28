@@ -105,6 +105,7 @@ def study():
         version = data["versions"][name]
         test = data["tests"].get(name)
         plan = toolchains.plan(name)
+        measured = data["agentic"]["hosts"]["workstation"][name]
         row = dict(
             n=name, s=slug[name], g=info["logo"], c=tone(info.get("color")),
             v=short_version(name, impl, version),
@@ -115,6 +116,7 @@ def study():
             st=sig(data["startup"]["ms"][name]) if data.get("startup") else None,
             build=data.get("builds", {}).get(name),
             estimatedPass=data.get("estimatedPass", {}).get(name),
+            overall={key: measured[key] for key in ("score", "rank", "low", "high", "coverage", "clean", "pair", "partial")},
             vc=[sig(test["ratio"], 3), sig(test["interval"][0], 3), sig(test["interval"][1], 3)] if test else None,
             cat=bool(module),
         )
@@ -140,6 +142,7 @@ def study():
             families={f: index["families"][f][name] for f in data["programs"]},
             code=code,
             sources=files,
+            changes=data["changeSources"][name],
         )
     langs.sort(key=lambda r: (r["r"], r["n"]))
     scopes = dict(
@@ -157,8 +160,15 @@ def study():
         },
     )
     finished = datetime.fromisoformat(run["finished"])
+    study = data["agentic"]
+    snapshot = max(datetime.fromisoformat(t) for t in (
+        *study["finished"].values(), *(item["finished"] for item in data["development"]["hosts"].values()),
+        run["finished"], data["correctness"]["finished"], data["startup"]["finished"]))
     summary = dict(
         edition=run["edition"], finished=run["finished"], revision=run["revision"],
+        snapshot=snapshot.isoformat(), snapshotLabel=f"{snapshot.day} {snapshot:%B %Y, %H:%M:%S} UTC",
+        studyVersion=study["version"], shared=len(tasks) + len(study["workloads"]),
+        devices=list(study["hosts"]), extra=data["correctness"]["outputs"],
         date=f"{finished.day} {finished:%B %Y}, {finished:%H:%M} UTC",
         run=run_name, languages=len(names), programs=len(tasks), families=len(data["programs"]),
         launches=data["measured"],
@@ -175,7 +185,7 @@ def study():
         for t in tasks
     ]
     return dict(langs=langs, details=details, scopes=scopes, summary=summary,
-                development=data.get("development"),
+                development=data.get("development"), agentic=study,
                 programs=program_list, families=data["programs"], excluded=data["excluded"],
                 volume=data.get("volume"))
 
@@ -258,7 +268,7 @@ class Builder:
 {body}
 </main>
 <footer class="wrap foot">
-<p>Edition {s["edition"]} · {self.snapshot()} · {s["languages"]} languages · {s["programs"]} programs</p>
+<p>Edition {s["edition"]} · {self.snapshot()} · {s["languages"]} languages · {s["shared"]} shared programs</p>
 <p>Run by the author of <a href="https://metal-lang.org/">Metal</a>, which is ranked here. Every program, input, answer and timing is public: <a href="{up}method/">method</a> · <a href="{REPO}">source</a>.</p>
 </footer>
 {data}{tags}
@@ -267,21 +277,41 @@ class Builder:
 """
 
     def snapshot(self):
-        """When the last timed run of the current edition ended."""
+        """Completion time across the records used on the overall board."""
         s = self.data["summary"]
-        return f'<time datetime="{s["finished"]}">{s["date"]}</time>'
+        return f'<time datetime="{s["snapshot"]}">{s["snapshotLabel"]}</time>'
 
     def home(self):
         s = self.data["summary"]
         order = [row["n"] for row in self.data["langs"]]
         kit = sorted(kit_names(), key=order.index)
-        outputs = f"{s['launches'] * s['batch']:,} answers checked"
+        study = self.data["agentic"]
+        weights = " · ".join(f'{sum(study["weights"][k] for k in group)}% {title.lower()}'
+                             for title, group in study["groups"].items())
         body = f"""
-<section class="intro">
-<h1>What does an edit cost?</h1>
-<p class="lede">Compare edit times for {len(self.data["development"]["counts"])} languages and build costs for the full {s["languages"]}-language CLI suite.</p>
-<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span><span>{s["launches"]:,} timed CLI runs</span><span>{outputs}</span></p>
-<p class="actions"><a class="btn primary" href="development/#builds">All build costs</a><a class="btn" href="#cli">CLI leaderboard</a><button class="btn" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
+<section class="intro small overall-intro">
+<h1>Overall leaderboard</h1>
+<p class="lede">Compare the cost of building, checking and running code across {s["languages"]} languages.</p>
+<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span><span>{s["shared"]} shared programs</span><span>{len(study["hosts"])} of {len(study["devices"])} devices</span></p>
+</section>
+<section class="panel workflow flush" id="overall">
+<div class="panel-head"><div><h2 id="overall-title">Agentic Language Index</h2>
+<p class="sub">{weights} · <a href="method/#overall">How scoring works</a></p></div>
+<label class="select named"><span>Device</span><select id="overall-device"></select></label>
+<label class="select named" hidden><span>Compare</span><select id="device-metric"></select></label></div>
+<div class="toolbar">
+<div class="seg" id="overall-view" role="tablist" aria-label="Overall measures"></div>
+<div class="controls"><label class="search inline"><span class="sr">Filter overall results</span><input id="overall-search" type="search" placeholder="Filter languages" autocomplete="off" spellcheck="false"></label>
+<button id="overall-csv" type="button" class="btn">CSV</button></div></div>
+<p class="sub" id="overall-note"></p>
+<label class="sub" hidden><input id="device-single" type="checkbox"> Include languages measured on only one device</label>
+<div class="study-scroll builds" tabindex="0" role="region" aria-label="Overall results">
+<table class="board study-table" id="overall-table"><thead></thead><tbody></tbody></table></div>
+<p class="sub more" id="overall-status" role="status"></p>
+<p class="sub"><a href="development/">Application trials and diagnostics</a> · <a href="data/overall.json" download>All scores and components</a> · <a href="#cli">Historical CLI leaderboard</a></p>
+</section>
+<section id="workflow">
+<p class="actions"><a class="btn primary" href="compare/">Compare languages</a><button class="btn" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run CLI locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
 <div><h2>Run it on your machine</h2><p class="sub">{len(kit)} of the languages, from checksummed downloads, in about a minute.</p></div>
@@ -290,10 +320,9 @@ class Builder:
 <div class="command"><code id="run-command" data-base="curl -fsSL {ORIGIN}/bench.py | python3 -I -">curl -fsSL {ORIGIN}/bench.py | python3 -I -</code><button class="btn" type="button" data-copy>Copy</button></div>
 <p class="sub" id="run-note"></p>
 <p class="sub">Linux x86-64 with Python 3.10 or later runs {E(", ".join(kit))}. macOS and other Linux CPUs run C and Python with a C compiler. Nothing is installed or uploaded: the results are saved in a new folder where you run it.</p>
-<p class="sub"><a href="bench.py">Read the installer</a> · <a href="{REPO}#run-the-benchmarks">More options</a></p>
+<p class="sub"><a href="bench.py">Read the installer</a> · <a href="{REPO}#run-the-benchmarks">More options</a> · <a href="method/#native">Run the overall benchmark locally</a></p>
 </div>
 </section>
-{self.workflow_panel()}
 <section class="intro small" id="cli"><h2>Command-line benchmarks</h2>
 <p class="sub">{s["languages"]} languages · {s["programs"]} small programs · {E(s["cpu"])} · One Linux machine</p>
 <p class="sub">The historical CLI score gives equal weight to run time, peak memory and code tokens. C scores 50. Builds and diagnostics appear in the development study.</p></section>
@@ -345,12 +374,12 @@ class Builder:
 <details id="not-measured"><summary>{len(self.data["excluded"])} languages from agentlanguages.dev were not measured</summary><div id="excluded"></div></details>
 </section>
 """
-        inline = dict(langs=self.data["langs"], summary=s, development=self.data["development"], families=list(self.data["families"]),
+        inline = dict(langs=self.data["langs"], summary=s, agentic=study, families=list(self.data["families"]),
                       programs=self.data["programs"], excluded=self.data["excluded"])
         return self.shell(
-            title="Agentic Language Index | Build time, runtime and development",
-            description=f"Compare development, build resources and checked application results. Explore the {s['languages']}-language CLI benchmarks separately.",
-            body=body, depth=0, page="home", scripts=("shot.js", "home.js", "development.js"), inline=inline)
+            title="Overall leaderboard | Agentic Language Index",
+            description=f"Compare {s['languages']} languages on build time, parallel work, execution, tokens and compiler checks. See coverage and uncertainty by device.",
+            body=body, depth=0, page="home", scripts=("shot.js", "home.js", "overall.js"), inline=inline)
 
     def workflow_panel(self, detail=False):
         if not self.data["development"]:
@@ -389,8 +418,8 @@ class Builder:
 <div class="panel-head"><div><h2>Build and test the CLI suite</h2>
 <p class="sub">{s["languages"]} languages · {s["programs"]} programs per suite · {E(s["cpu"])}</p></div>
 <label class="search inline"><span class="sr">Filter builds</span><input type="search" id="filter-builds" placeholder="Filter languages"></label></div>
-<p class="sub">One release build per compiled language, timed alone. N/A means there was no separate build step. CPU time includes child processes the build waited for. Peak RSS is the largest process peak.</p>
-<p class="sub">Estimated total adds the build time to one test pass. We estimate the pass by adding the typical time for each program run in sequence. This estimate excludes the test runner and does not affect either score.</p>
+<p class="sub">One release build per compiled language, timed alone. N/A means there was no separate step or a detached server hid its resource use. CPU time includes children the build waited for. Peak RSS is the largest process peak.</p>
+<p class="sub">Estimated total adds the build to one sequential test pass. It counts toward the <a href="../method/#overall">overall score</a> along with CPU and memory. The application and historical CLI scores stay separate.</p>
 <div class="study-scroll builds" tabindex="0" role="region" aria-label="Build costs">
 <table class="board study-table" id="build-results"><thead></thead><tbody></tbody></table></div>
 </section>{rubric}"""
@@ -398,6 +427,69 @@ class Builder:
                           description="Compare edit cycles, parallel builds, diagnostics and application costs by device.",
                           body=body, depth=1, page="development", path="development/", scripts=("development.js",),
                           inline=dict(langs=self.data["langs"], development=dev, summary=s))
+
+    def breakdown(self, name):
+        study = self.data["agentic"]
+        devices = [(study["devices"][key], data[name]) for key, data in study["hosts"].items() if name in data]
+        def cells(values):
+            return "".join(f'<td class="num">{E(v)}</td>' for v in values)
+        columns = "".join(f'<th class="num">{E(title)}</th>' for title, _ in devices)
+        scores = cells(f'#{v["rank"]} · {v["score"]:.2f}' for _, v in devices)
+        ranges = cells(f'{v["low"]:.2f} to {v["high"]:.2f}' for _, v in devices)
+        positions = cells(f'#{v["possibleRank"][0]} to #{v["possibleRank"][1]}' for _, v in devices)
+        lines = [f'<tr><th>Overall</th><td></td>{scores}</tr>',
+                 f'<tr><th>Score range</th><td></td>{ranges}</tr>',
+                 f'<tr><th>Possible rank</th><td></td>{positions}</tr>']
+        for key, title in study["labels"].items():
+            values = [r["parts"][key] for _, r in devices]
+            points = cells("N/A" if v is None else f"{v:.2f}" for v in values)
+            lines.append(f'<tr><th>{E(title)}</th><td class="num">{study["weights"][key]}%</td>{points}</tr>')
+        builds = ""
+        combined = study["aggregate"].get(name)
+        if combined:
+            builds += (f'<p class="sub"><b>All devices · #{combined["rank"]}</b> · {combined["score"]:.2f} '
+                       f'({combined["low"]:.2f} to {combined["high"]:.2f}) · {combined["coverage"]:.1f}% coverage</p>')
+        for title, row in devices:
+            peak = "CPU and memory unknown" if row["partial"] else (
+                f'{row["pair"][1]:,.2f} ms CPU · {row["pairCores"]:.2f} cores · {row["pair"][2] / 1024:,.2f} MiB peak')
+            probe = row["probe"]
+            verdict = "rejected" if probe["rejected"] else "accepted"
+            at = "line found" if probe["located"] else "line missing"
+            symbol = "name found" if probe["identifier"] else "name missing"
+            builds += (f'<p class="sub"><b>{E(title)}</b> · {E(row["version"])}<br>Clean {row["clean"][0]:,.2f} ms · '
+                       f'Pair {row["pair"][0]:,.2f} ms · {peak} · {row["coverage"]:.1f}% coverage<br>'
+                       f'Broken edit {verdict} at {probe["stage"]} in {probe["cost"][0]:,.2f} ms · {at} · {symbol}</p>')
+        return f"""
+<section class="panel" id="overall"><div class="panel-head"><div><h2>Overall results</h2>{builds}</div>
+<a class="sub" href="../../method/#overall">How scoring works</a></div>
+<div class="study-scroll" role="region" tabindex="0" aria-label="Overall score breakdown">
+<table class="plain"><thead><tr><th>Measure</th><th class="num">Weight</th>{columns}</tr></thead>
+<tbody>{"".join(lines)}</tbody></table></div>
+<p class="sub">All components are points. N/A leaves that weight open. The range shows the possible effect of missing evidence.</p></section>"""
+
+    def changes(self, name, slug):
+        study = self.data["agentic"]
+        rows = []
+        for role, values in study["hosts"].items():
+            if name not in values:
+                continue
+            item = values[name]
+            for task, title in study["workloads"].items():
+                wall, cpu, rss = item["runs"][task]
+                rows.append(f'<tr><th><a href="../../programs/?p={task}&amp;l={slug}">{E(title)}</a></th>'
+                            f'<td>{E(study["devices"][role])}</td>'
+                            f'<td class="num">{wall:,.3f}</td><td class="num">{cpu:,.3f}</td>'
+                            f'<td class="num">{rss:,.0f}</td></tr>')
+        tokens = study["hosts"]["workstation"][name]["tokens"]
+        counts = " · ".join(f"{label} {n:,}" for label, n in zip(publish.ENCODINGS, tokens, strict=True))
+        return f"""
+<section class="panel"><div class="panel-head"><div><h2>New programs</h2>
+<p class="sub">Median of {study["repeats"]} launches after warmup, before editing.</p></div>
+<a class="btn" href="../../sources/changes/{slug}.zip" download>Download all revisions</a></div>
+<div class="study-scroll" role="region" tabindex="0" aria-label="New program costs">
+<table class="plain"><thead><tr><th>Program</th><th>Device</th><th class="num">Time (ms)</th>
+<th class="num">CPU (ms)</th><th class="num">Peak (KiB)</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>
+<p class="sub">Full CLI source including the driver · {counts} tokens</p></section>"""
 
     def language(self, name):
         d = self.data["details"][name]
@@ -409,18 +501,19 @@ class Builder:
         facts = [("Version", row["v"]), ("License", info["license"]), ("Measured as", info["impl"] if info["impl"].lower() != name.lower() else None)]
         if row.get("build"):
             elapsed, cpu, peak = row["build"]
-            facts.extend([("Suite build", f"{elapsed:,.2f} ms"), ("Build CPU", f"{cpu:,.2f} ms"),
-                          ("Build peak", f"{peak / 1024:,.2f} MiB")])
+            facts.append(("Suite build", f"{elapsed:,.2f} ms"))
+            if not row["overall"]["partial"]:
+                facts.extend([("Build CPU", f"{cpu:,.2f} ms"), ("Build peak", f"{peak / 1024:,.2f} MiB")])
         else:
             facts.append(("Suite build", "No separate step"))
         chips = "".join(f"<div><dt>{k}</dt><dd>{E(str(v))}</dd></div>" for k, v in facts if v)
         note = f'<p class="note">{E(info["note"])}</p>' if info["note"] else ""
-        order = self.data["langs"]
+        order = sorted(self.data["langs"], key=lambda r: (r["overall"]["rank"], r["n"]))
         at = next(i for i, r in enumerate(order) if r["n"] == name)
         prev = order[at - 1] if at else None
         nxt = order[at + 1] if at + 1 < len(order) else None
         pager = "".join(
-            f'<a class="{cls}" href="../{r["s"]}/"><small>{label} · #{r["r"]}</small><span>{E(r["n"])}</span></a>' if r else "<span></span>"
+            f'<a class="{cls}" href="../{r["s"]}/"><small>{label} · #{r["overall"]["rank"]}</small><span>{E(r["n"])}</span></a>' if r else "<span></span>"
             for cls, label, r in (("prev", "Ahead", prev), ("next", "Behind", nxt))
         )
         body = f"""
@@ -428,12 +521,15 @@ class Builder:
 <section class="card hero">
 <div class="id">
 <img class="logo xl" src="../../logos/{E(row["g"])}" alt="" width="64" height="64">
-<div><h1>{E(name)}</h1><p class="rank">CLI rank #{row["r"]} of {s["languages"]}</p></div>
+<div><h1>{E(name)}</h1><p class="rank">Strixy · Overall #{row["overall"]["rank"]} of {s["languages"]}</p></div>
 </div>
 <dl class="facts">{chips}</dl>
-<div class="actions">{links}<a class="btn" href="../../sources/{row["s"]}.zip" download>Download all {s["programs"]} programs</a><a class="btn ghost" href="../../compare/?a={row["s"]}">Compare</a></div>
+<div class="actions">{links}<a class="btn" href="../../sources/{row["s"]}.zip" download>Download {s["programs"]} CLI programs</a><a class="btn ghost" href="../../compare/?a={row["s"]}">Compare</a></div>
 {note}
 </section>
+{self.breakdown(name)}
+{self.changes(name, row["s"])}
+<section class="intro small"><h2>Historical CLI results</h2></section>
 <section class="tiles" id="tiles"></section>
 <section class="panel">
 <div class="panel-head"><div><h2>By kind of program</h2><p class="sub">Index score in each of the {s["families"]} families. The mark is C at 50.</p></div></div>
@@ -456,16 +552,16 @@ class Builder:
                       summary=dict(languages=s["languages"], programs=s["programs"]),
                       c=next(r for r in order if r["n"] == "C"))
         return self.shell(
-            title=f"{name} · CLI rank {row['r']} of {s['languages']} · Agentic Language Index",
-            description=f"{name} scores {row['x'][0]:.1f} on the CLI index. Results and source for all {s['programs']} programs.",
+            title=f"{name} · Overall #{row['overall']['rank']} on Strixy · Agentic Language Index",
+            description=f"See {name} build costs, score coverage, execution and development checks.",
             body=body, depth=2, page="language", scripts=("language.js",), inline=inline, path=f"languages/{row['s']}/")
 
     def compare(self):
         body = """
-<section class="intro small"><h1>Compare CLI results</h1><p class="lede">Two languages, the same programs, side by side. <a href="../development/">Compare development costs</a></p></section>
+<section class="intro small"><h1>Compare languages</h1><p class="lede">Overall scores, builds and CLI performance on Strixy. <a href="../#overall">Compare devices</a></p></section>
 <section class="pick" id="pick"></section>
 <section class="tiles duel" id="duel"></section>
-<p class="sub">The estimate adds one build to one launch per program. <a href="../development/#builds">See the build costs</a></p>
+<p class="sub">Overlapping score ranges leave the order uncertain. Clean and paired builds use the new programs. The estimate adds one CLI build to one launch per original program. <a href="../method/#overall">How scoring works</a></p>
 <section class="panel">
 <div class="panel-head"><div><h2>By kind of program</h2><p class="sub">Index score in each family. The mark is C at 50.</p></div><div class="keys" id="duel-key"></div></div>
 <div id="duel-families" class="families two"></div>
@@ -485,8 +581,12 @@ class Builder:
 
     def programs(self):
         s = self.data["summary"]
+        study = self.data["agentic"]
+        additions = [dict(id=k, title=k.replace("_", " ").capitalize(), does=title, fresh=True)
+                     for k, title in study["workloads"].items()]
+        families = {"New programs": list(study["workloads"]), **self.data["families"]}
         body = f"""
-<section class="intro small"><h1>{s["programs"]} programs</h1><p class="lede">Each one is written the same way in every language. Pick one to rank the languages on it and read the code.</p></section>
+<section class="intro small"><h1>{s["shared"]} shared programs</h1><p class="lede">Explore {len(additions)} new programs and {s["programs"]} historical CLI programs on Strixy. Pick one to see the scores and source.</p></section>
 <section class="split">
 <aside class="side" id="program-list" aria-label="Programs"></aside>
 <div class="main">
@@ -507,9 +607,9 @@ class Builder:
 </div>
 </section>
 """
-        inline = dict(langs=self.data["langs"], programs=self.data["programs"], families=self.data["families"])
-        return self.shell(title=f"The {s['programs']} programs · Agentic Language Index",
-                          description=f"The {s['programs']} matched programs behind the Agentic Language Index, with every language's result and code.",
+        inline = dict(langs=self.data["langs"], programs=additions + self.data["programs"], families=families)
+        return self.shell(title=f"The {s['shared']} programs · Agentic Language Index",
+                          description=f"The {s['shared']} shared programs behind the Agentic Language Index, with every language's result and code.",
                           body=body, depth=1, page="programs", scripts=("programs.js",), inline=inline, path="programs/")
 
     def submit(self):
@@ -579,8 +679,18 @@ class Builder:
         if s.get("volume"):
             skipped = " ".join(f"{E(n)} {E(why)}." for n, why in s["volume"]["skipped"].items())
             volume = f"<li>A separate check runs 24 programs with 8 times the input. {skipped}</li>\n"
+        study = self.data["agentic"]
+        weight_list = "".join(f'<li><b>{group} · {sum(study["weights"][k] for k in keys)}%</b><br>'
+                              + " · ".join(f'{study["labels"][k]} {study["weights"][k]}%' for k in keys)
+                              + "</li>" for group, keys in study["groups"].items())
+        raw = " · ".join(f'<a href="../data/changes/{s["edition"]}/{role}.json.gz">{study["devices"][role]} trials</a> · '
+                         f'<a href="../data/changes/{s["edition"]}/feedback-{role}.json.gz">Broken edits</a>'
+                         for role in study["hosts"])
         values = dict(languages=s["languages"], programs=s["programs"], families=s["families"], edition=s["edition"],
-                      date=self.snapshot(), launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
+                      date=s["date"], launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
+                      weights=weight_list, changes=raw, fresh=len(study["workloads"]), cases=study["cases"],
+                      repeats=study["repeats"], apps=len(self.data["development"]["counts"]), extra=f'{s["extra"]:,}',
+                      workloads="".join(f"<li>{E(title)}</li>" for title in study["workloads"].values()),
                       cpu=E(s["cpu"]), risks=E(risks), history=history, excluded=excluded, count=len(self.data["excluded"]),
                       batch=s["batch"], repo=REPO, leads=self.leads(), moved=self.moved(), volume=volume, revision=s["revision"][:12],
                       kit=len(kit_names()), origin=ORIGIN, run=s["run"])
@@ -613,7 +723,14 @@ def main():
     write(DIST / "index.html", b.home())
     write(DIST / "development/index.html", b.development())
     from evaluation.matched.development import bundle
+    from evaluation.matched.changes import device, feedback
     bundle.pack(DIST / "development/runner.zip")
+    device.pack(DIST / "development/overall.zip", data["summary"]["edition"], data["agentic"]["seed"])
+    write(DIST / "data/overall.json", compact(data["agentic"]))
+    for role in data["agentic"]["hosts"]:
+        for prefix in ("", "feedback-"):
+            path = Path("data/changes") / str(data["summary"]["edition"]) / f"{prefix}{role}.json.gz"
+            write(DIST / path, path.read_bytes())
     write(DIST / "data/development/index.json", compact(data["development"]))
     for name, suffix in (("development", "json.gz"), ("builds", "json")):
         source = Path("data") / name / f'{data["summary"]["edition"]}.{suffix}'
@@ -637,14 +754,20 @@ def main():
         slug = d["row"]["s"]
         write(DIST / f"languages/{slug}/index.html", b.language(name))
         write(DIST / f"data/code/{slug}.json", compact(d["code"]))
-        archive = DIST / f"sources/{slug}.zip"
-        archive.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            for file, text in sorted(d["sources"].items()):
-                info = zipfile.ZipInfo(f"{slug}/{file}")
-                info.create_system = 3
-                info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, text)
+        original = d["changes"][str(data["agentic"]["thresholds"][0])]
+        _, edit = feedback.change(name, original)
+        file = edit["file"]
+        write(DIST / f"data/code/changes/{slug}.json", compact(dict(file=file, text=original[file])))
+        changes = {f"{limit}/{file}": text for limit, files in d["changes"].items() for file, text in files.items()}
+        for path, records in ((f"sources/{slug}.zip", d["sources"]), (f"sources/changes/{slug}.zip", changes)):
+            archive = DIST / path
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+                for file, text in sorted(records.items()):
+                    info = zipfile.ZipInfo(f"{slug}/{file}")
+                    info.create_system = 3
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    z.writestr(info, text)
         for task, code in d["code"].items():
             by_task[task][slug] = code
     for task, codes in by_task.items():

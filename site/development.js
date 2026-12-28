@@ -119,7 +119,7 @@
   }
   for (const id of hostIds) select.append(el("option", { value: id, text: study.labels[id] }));
   select.append(el("option", { value: "all", text: "All devices" }));
-  if (complete) select.value = "all";
+  select.value = complete ? "all" : "workstation";
   select.addEventListener("change", render);
   $("runtime-measure").addEventListener("change", render);
   tabs($("work-view"), modes, mode, item => { mode = item.key; render(); });
@@ -129,8 +129,8 @@
   if (filter) {
     const builds = [cell("Est. total", r => r.estimatedPass?.[1], ms),
       cell("Est. tests", r => r.estimatedPass?.[0], ms),
-      cell("Build time", r => r.build?.[0], ms), cell("Build CPU", r => r.build?.[1], ms),
-      cell("Peak RSS", r => r.build?.[2], memory), cell("Version", r => r.v, text)];
+      cell("Build time", r => r.build?.[0], ms), cell("Build CPU", r => r.overall.partial.length ? null : r.build?.[1], ms),
+      cell("Peak RSS", r => r.overall.partial.length ? null : r.build?.[2], memory), cell("Version", r => r.v, text)];
     const show = () => draw($("build-results"), data.langs.filter(l =>
       l.n.toLowerCase().includes(filter.value.trim().toLowerCase())).map(l => ({ ...l, name: l.n })), builds);
     filter.addEventListener("input", show);

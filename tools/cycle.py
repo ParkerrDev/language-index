@@ -179,6 +179,36 @@ def addition(old, new):
     return hosts.keys() - prior.keys()
 
 
+def changes():
+    """The extra suite runs after both original collections, outside their clocks."""
+    work = folder()
+    seed = (work / "development/seed").read_text().strip()
+    python("changes", "changes.adapters", work / "changes", work / "run/built/trial.json.gz", seed)
+    python("feedback", "changes.feedback", work / "changes/changes.json.gz", work / "changes/feedback-workstation.json.gz")
+
+
+def new_devices():
+    """Stage additional portable records without replacing a published sample."""
+    target = INDEX / f"data/changes/{edition()}"
+    additions = {}
+    hosts = ("workstation", "mac", "server")
+    for role in (*hosts, *("feedback-" + key for key in hosts)):
+        path = folder() / "changes" / ("changes.json.gz" if role == "workstation" else role + ".json.gz")
+        if path.is_file():
+            dest = target / (role + ".json.gz")
+            if not dest.exists():
+                additions[dest] = path
+            elif path.read_bytes() != dest.read_bytes():
+                raise SystemExit(f"refusing to overwrite {dest}")
+    return additions
+
+
+def import_devices(additions):
+    for dest, path in additions.items():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, dest)
+
+
 def refresh():
     """Include late host measurements without re-running the CLI series."""
     if not (folder() / "prepare.done").exists():
@@ -190,15 +220,19 @@ def refresh():
         target = INDEX / f"data/development/{edition()}.json.gz"
         development()
         extra = work / "results.json.gz"
-        if not addition(target, extra):
+        added = new_devices()
+        if not addition(target, extra) and not added:
             print("no new devices")
             return
         original = target.read_bytes()
         try:
+            import_devices(added)
             shutil.copyfile(extra, target)
             sh("index-check", "make", "check", f"PYTHON={PYTHON}", cwd=INDEX)
         except BaseException:
             target.write_bytes(original)
+            for dest in added:
+                dest.unlink(missing_ok=True)
             raise
         print("New devices checked. Review the change before publishing the index.")
         return
@@ -240,6 +274,7 @@ def verify():
     together([
         ("tests", PYTHON, "-B", "-m", "unittest", "evaluation.matched.test_report"),
         ("development-tests", PYTHON, "-B", "-m", "unittest", "evaluation.matched.development.test_study"),
+        ("overall-tests", PYTHON, "-B", "-m", "unittest", "evaluation.matched.changes.test_overall"),
         ("replay", PYTHON, "-B", "-m", "evaluation.matched.replay"),
         ("lock", "sha256sum", "-c", "--quiet", "packaging/kern.lock"),
         ("lockfile", "sha256sum", "-c", "--quiet", "packaging/kern.lock.sha256"),
@@ -275,6 +310,7 @@ def mirror():
     trials = INDEX / "data/development"
     trials.mkdir(exist_ok=True)
     shutil.copyfile(folder() / "development/results.json.gz", trials / f"{edition()}.json.gz")
+    import_devices(new_devices())
     readme = INDEX / "README.md"
     size = output(PYTHON, "-B", "-c", "from evaluation.matched.run import LANGS; print(len(LANGS))")
     readme.write_text(re.sub(r"^\d+ programming languages", f"{size} programming languages", readme.read_text(), flags=re.M))
@@ -283,7 +319,7 @@ def mirror():
     sh("index-check", "make", "check", f"PYTHON={PYTHON}", cwd=INDEX)
 
 
-STEPS = (install, prepare, development, build, collect, score, verify, mirror)
+STEPS = (install, prepare, development, build, collect, changes, score, verify, mirror)
 
 
 # Publishing ----------------------------------------------------------------
@@ -376,7 +412,14 @@ def contributions():
     last = output("git", "log", "-1", "--format=%H", f"--grep=^{TITLE}", cwd=INDEX)
     if not last:
         return
-    patch = subprocess.run(["git", "diff", "--binary", last, "HEAD", "--", "evaluation/matched"], cwd=INDEX, capture_output=True, check=True).stdout
+    # The publisher exists only here. Skip mirrored files already identical upstream.
+    names = output("git", "diff", "--name-only", last, "HEAD", "--", "evaluation/matched",
+                   ":(exclude)evaluation/matched/publish.py", cwd=INDEX).splitlines()
+    pending = [n for n in names if not ((METAL / n).is_file() and (INDEX / n).is_file()
+               and (METAL / n).read_bytes() == (INDEX / n).read_bytes())]
+    if not pending:
+        return
+    patch = subprocess.run(["git", "diff", "--binary", last, "HEAD", "--", *pending], cwd=INDEX, capture_output=True, check=True).stdout
     if patch and subprocess.run(["git", "apply"], cwd=METAL, input=patch).returncode:
         raise SystemExit(f"changes merged here since {last[:9]} do not apply to {METAL}, bring them over by hand")
 

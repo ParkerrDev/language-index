@@ -2,22 +2,30 @@
 
 # Agentic Language Index
 
-103 programming languages in the CLI study, with a separate development leaderboard.
+103 programming languages compared on the cost of building, checking and running code.
 
 **[language-index.parkerhunt.me](https://language-index.parkerhunt.me/)**
 
-The [development leaderboard](https://language-index.parkerhunt.me/development/)
-compares the time to a checked answer after an edit, concurrent builds, CPU
-time, memory, larger application workloads and evidence from compiler checks.
-Each device gets its own results. A combined score requires all three.
-See the [protocol and replay commands](evaluation/matched/development/README.md).
+The [overall leaderboard](https://language-index.parkerhunt.me/#overall)
+weights development at 40%, execution at 30%, checks at 20% and source
+tokens at 10%. Every entry has the original CLI programs, six new programs,
+two simultaneous revisions and a deliberately broken edit. Builds include
+CPU and peak memory alongside the time spent waiting.
 
-The historical CLI ranking uses one Linux core, 96 small programs and three
-equal costs, time, peak memory and source tokens. C scores 50. The builds
-table shows a separate release measurement for every toolchain with a build
-step. Neither study measures real agent success rates.
+The [application trials](https://language-index.parkerhunt.me/development/)
+add incremental builds, larger inputs, diagnostics, strictness, safety
+probes, reproducible builds and verification where measured. Unknown
+evidence stays open from zero to full credit. The default order uses the
+midpoint. Compare the ranges or switch to the shared tests for a like-for-like
+comparison. No autonomous task success rates or prompt budgets are measured.
 
-On the site you can:
+Each device uses a local C reference. The combined score requires native
+results on Strixy, Jarvis and the Mac and gives each one third. The
+historical CLI leaderboard remains available for comparing old editions.
+See the [overall protocol](evaluation/matched/changes/README.md) and
+[application protocol](evaluation/matched/development/README.md).
+
+## Explore results
 
 - see the leaders for speed, memory and code size, and every language in one chart
 - choose which languages every chart shows, copy a link to that exact view, and download any chart as an image or as CSV
@@ -27,6 +35,17 @@ On the site you can:
 - put two languages side by side, down to the same program in both
 
 ## Run the benchmarks
+
+Download the [overall runner](https://language-index.parkerhunt.me/development/overall.zip).
+On Linux or Apple silicon use Python 3.11 or later and installed compilers.
+See the [collection and replay commands](evaluation/matched/changes/README.md).
+
+```sh
+python3 overall.zip --check
+python3 overall.zip results C Python
+```
+
+The following command runs the historical CLI study.
 
 ```sh
 curl -fsSL https://language-index.parkerhunt.me/bench.py | python3 -I -
@@ -86,10 +105,11 @@ New compilers are installed and built in a sandbox without the home folder. A
 release that fails any of the 18,580 answers is held back, with the reason in
 [upstream.json](evaluation/matched/upstream.json).
 
-The development step draws one seed under the edition's state directory in
-`~/.local/state/language-index/edition-N/development/`. To add another host
-use the same seed, save the native output as `server.json` or `mac.json` in
-that directory, and run `make development`. If the current edition is
+The development step draws one seed in the edition's state directory under
+`~/.local/state/language-index/edition-N/development/`. Use the same seed on
+each native host. Put the application output in that folder, and both
+compressed records from the overall runner in the sibling `changes/` folder.
+Use `make development` to check and import them. If the current edition is
 already published, this accepts additional devices only. Existing trials,
 programs, weights and proofs stay fixed. It checks the new results locally
 and leaves publication to a separate step. Optional
