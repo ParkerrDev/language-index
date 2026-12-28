@@ -258,7 +258,8 @@ class Builder:
 <header class="top">
 <div class="wrap bar">
 <a class="brand" href="{up}">{MARK}<span>Agentic Language Index</span><span class="version">v{s["studyVersion"]}</span></a>
-<nav aria-label="Sections">{nav}</nav>
+<button class="menu btn" type="button" aria-controls="sections" aria-expanded="false">Menu</button>
+<nav id="sections" aria-label="Sections">{nav}</nav>
 <div class="tools">
 <label class="search"><span class="sr">Find a language</span><input id="find" type="search" placeholder="Find a language" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
 <button id="theme" class="icon" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">{THEME}</button>
@@ -271,7 +272,7 @@ class Builder:
 </main>
 <footer class="wrap foot">
 <p>Edition {s["edition"]} · {self.snapshot()} · {s["languages"]} languages · {s["shared"]} shared programs</p>
-<p>Run by the author of <a href="https://metal-lang.org/">Metal</a>, which is ranked here. <a href="{up}method/">Method</a> · <a href="{REPO}">Source</a></p>
+<p>The author of <a href="https://metal-lang.org/">Metal</a> runs this index and includes Metal in the rankings. <a href="{up}method/">Method</a> · <a href="{REPO}">Source</a></p>
 </footer>
 {data}{tags}
 </body>
@@ -292,19 +293,19 @@ class Builder:
 <section class="intro" id="workflow">
 <div class="overview">
 <div>
-<p class="snapshot">Edition {s["edition"]} · {self.snapshot()}</p>
-<h1>Which language should your agent write?</h1>
-<p class="lede">We tested {s["languages"]} languages on <a href="programs/">{s["shared"]} programs</a>. Scores cover builds, startup, runtime, CPU, memory, source tokens and compiler checks.</p>
-<p class="actions"><button class="btn primary" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
+<p class="snapshot">Edition {s["edition"]} <time datetime="{s["snapshot"]}" title="{s["snapshotLabel"]}">{s["snapshotLabel"].split(",")[0]}</time></p>
+<h1>Language benchmarks <span>for AI agents</span></h1>
+<p class="lede">Compare build times, runtime costs and compiler checks across {s["languages"]} languages running the same <a href="programs/">{s["shared"]} programs</a>.</p>
+<p class="actions"><a class="btn primary" href="compare/">Compare languages</a><button class="btn" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn ghost" href="submit/">{PLUS}Add a language</a></p>
 </div>
-<figure class="panel leaders" aria-labelledby="leaders-title">
-<figcaption><a href="#overall" id="leaders-title">Top scores</a><span class="sub" id="leaders-note"></span></figcaption>
-<div id="leaders"></div>
+<figure class="leaders" aria-labelledby="leaders-title">
+<figcaption><h2 id="leaders-title">Top scores</h2><a href="#overall">Full table</a></figcaption>
+<ol id="leaders"></ol>
 </figure>
 </div>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
-<h2>Run on your machine</h2>
+<h2>Run locally</h2>
 <div class="seg" id="run-mode" role="tablist" aria-label="What to run"></div>
 </div>
 <p class="sub" id="native-note"><a href="development/overall.zip" download>Download overall.zip</a> and inspect the files. Use Linux or Apple silicon with Python 3.11 or later, <code>cc</code> and <code>gcc</code>. <a href="method/#native">Setup instructions</a></p>
@@ -315,10 +316,7 @@ class Builder:
 </section>
 <section class="panel" id="chart-panel" aria-labelledby="chart-title">
 <div class="panel-head">
-<div class="chart-heading">
 <h2 id="chart-title">Overall score</h2>
-<p class="sub"><span id="chart-note"></span> <a href="#pareto">Pareto charts</a> · <a href="#overall">Full table</a></p>
-</div>
 <div class="seg" id="index-mode" role="group" aria-label="Benchmark">
 <label><input type="radio" name="index" value="overall" checked>Overall v{s["studyVersion"]}</label>
 <label><input type="radio" name="index" value="cli">Classic CLI</label>
@@ -328,19 +326,27 @@ class Builder:
 <div class="seg" id="chart-measure" role="tablist" aria-label="Measure"></div>
 <div id="chart-select"></div><div class="kit" id="chart-tools"></div>
 </div>
+<div class="chart-key">
+<p id="chart-note" class="sub"></p>
+<nav aria-label="Results"><a href="#highlights">Benchmarks</a><a href="#pareto">Pareto charts</a><a href="#overall">Full table</a></nav>
+</div>
 <div class="scroller" id="chart" tabindex="0" aria-label="Languages ranked by score. Scroll sideways." aria-describedby="chart-note"></div>
 </section>
-<section class="trio" id="highlights" aria-label="Leaders by measure"></section>
+<section id="highlights" aria-labelledby="highlights-title">
+<h2 id="highlights-title">Leaders by benchmark</h2>
+<p class="sub">Taller bars mean better results. The labels show the measured cost or score.</p>
+<div class="trio" id="benchmarks"></div>
+</section>
 <section id="pareto" aria-labelledby="pareto-title">
 <h2 id="pareto-title">Pareto frontiers</h2>
-<p class="sub">Lower and farther left is better. At a circled point, improving one measure means giving up ground on the other.</p>
+<p class="sub">Lower and farther left is better. No language beats a circled one on either measure without losing on the other.</p>
 <div class="trio" id="frontiers"></div>
 </section>
 <section class="panel workflow" id="overall">
 <div class="panel-head">
 <div><h2><span id="board-title">Overall leaderboard</span> <a id="board-version" class="version" href="method/#overall" aria-label="Scoring method v{s["studyVersion"]}">v{s["studyVersion"]}</a></h2>
 <p class="sub" id="overall-note"></p></div>
-<a class="sub" id="board-method" href="method/#overall">Scoring</a>
+<a class="sub" id="board-method" href="method/#overall">How scoring works</a>
 </div>
 <div class="toolbar">
 <div class="controls">
@@ -384,7 +390,7 @@ class Builder:
 <a class="sub" href="#pareto">Back to Pareto charts</a>
 </section>
 <section class="notes">
-<details id="not-measured"><summary>{len(self.data["excluded"])} languages from agentlanguages.dev were not measured</summary><div id="excluded"></div></details>
+<details id="not-measured"><summary>Why we left out {len(self.data["excluded"])} languages from agentlanguages.dev</summary><div id="excluded"></div></details>
 </section>
 """
         applications = {role: {n: r["matched"] for n, r in host["rows"].items()}
@@ -422,16 +428,16 @@ class Builder:
         body = f"""
 <section class="intro small">
 <h1>Builds and edits</h1>
-<p class="lede">How long does a rebuild take when two copies of the same project change at once?</p>
-<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span>
-<span>{len(dev["counts"])} application ports</span></p>
+<p class="lede">We timed clean builds, rebuilds after an edit and two edits running in parallel. Each test ends when the program returns the right answer.</p>
+<p class="meta"><span>Edition {s["edition"]}</span><span>{self.snapshot()}</span>
+<span>{len(dev["counts"])} languages in the application tests</span></p>
 </section>{self.workflow_panel(True)}
 <section id="builds" class="panel workflow">
-<div class="panel-head"><div><h2>Build and test the CLI suite</h2>
+<div class="panel-head"><div><h2>CLI build costs</h2>
 <p class="sub">{s["languages"]} languages · {s["programs"]} programs per suite</p></div>
 <label class="search inline"><span class="sr">Filter builds</span><input type="search" id="filter-builds" placeholder="Filter languages"></label></div>
-<p class="sub">One release build per compiled language, timed alone. N/A means there was no separate step or a detached server hid its resource use. CPU time includes children the build waited for. Peak RSS is the largest process peak.</p>
-<p class="sub">Estimated total adds the build to one sequential test pass. It counts toward the <a href="../method/#overall">overall score</a> along with CPU and memory.</p>
+<p class="sub">We timed each release build on its own. CPU time includes child processes the build waited for. Peak RSS is the highest memory use of any one process.</p>
+<p class="sub">The <a href="../method/#overall">overall score</a> uses the estimated cost of one build plus one pass through the tests. N/A means the language skips compilation or a separate build server hid the cost.</p>
 <div class="study-scroll builds" tabindex="0" role="region" aria-label="Build costs">
 <table class="board study-table trials" id="build-results"><thead></thead><tbody></tbody></table></div>
 </section>{rubric}"""
@@ -440,38 +446,47 @@ class Builder:
                           body=body, depth=1, page="development", path="development/", scripts=("development.js",),
                           inline=dict(langs=self.data["langs"], development=dev, summary=s))
 
+    def components(self, row=None):
+        study = self.data["agentic"]
+        sections = []
+        for group, keys in study["groups"].items():
+            weight = sum(study["weights"][key] for key in keys)
+            score = f' · {row["groups"][group]["score"]:.2f}' if row else ""
+            entries = []
+            for key in keys:
+                label, share = E(study["labels"][key]), study["weights"][key]
+                points = ""
+                if row:
+                    value = row["parts"][key]
+                    points = '<b class="unset">N/A</b>' if value is None else f'<b>{value:.2f}</b>'
+                entries.append(f'<div><dt>{label}</dt><dd>{share}%{points}</dd></div>')
+            sections.append(f'<section><h3>{group}{score}</h3><p class="sub">{weight}% of overall score</p>'
+                            f'<dl>{"".join(entries)}</dl></section>')
+        return f'<div class="parts">{"".join(sections)}</div>'
+
     def breakdown(self, name):
         study = self.data["agentic"]
         row = {**study["hosts"]["workstation"][name], **ranking(study)[name]}
-        def cells(values):
-            return "".join(f'<td class="num">{E(v)}</td>' for v in values)
-        columns = '<th class="num">Points</th>'
-        scores = cells([f'#{row["rank"]} · {row["score"]:.2f}'])
-        ranges = cells([f'{row["low"]:.2f} to {row["high"]:.2f}'])
-        positions = cells([f'#{row["possibleRank"][0]} to #{row["possibleRank"][1]}'])
-        lines = [f'<tr><th>Overall</th><td></td>{scores}</tr>',
-                 f'<tr><th>Score range</th><td></td>{ranges}</tr>',
-                 f'<tr><th>Possible rank</th><td></td>{positions}</tr>']
-        for key, title in study["labels"].items():
-            values = [row["parts"][key]]
-            points = cells("N/A" if v is None else f"{v:.2f}" for v in values)
-            lines.append(f'<tr><th>{E(title)}</th><td class="num">{study["weights"][key]}%</td>{points}</tr>')
+        best, worst = row["possibleRank"]
+        limits = "" if row["low"] == row["high"] else f"""
+<p class="sub">Score range {row["low"]:.2f} to {row["high"]:.2f} · Possible rank #{best} to #{worst}</p>
+<p class="sub">Missing tests get half credit. The range shows how the score changes with zero or full credit.</p>"""
         peak = "CPU and memory unknown" if row["partial"] else (
             f'{row["pair"][1]:,.2f} ms CPU · {row["pairCores"]:.2f} cores · {row["pair"][2] / 1024:,.2f} MiB peak')
         probe = row["probe"]
         verdict = "rejected" if probe["rejected"] else "accepted"
-        at = "line found" if probe["located"] else "line missing"
-        symbol = "name found" if probe["identifier"] else "name missing"
-        builds = (f'<p class="sub">{E(row["version"])}<br>Clean {row["clean"][0]:,.2f} ms · '
-                   f'Pair {row["pair"][0]:,.2f} ms · {peak} · {row["coverage"]:.1f}% coverage<br>'
-                   f'Broken edit {verdict} at {probe["stage"]} in {probe["cost"][0]:,.2f} ms · {at} · {symbol}</p>')
+        at = "identified the line" if probe["located"] else "did not identify the line"
+        symbol = "named the symbol" if probe["identifier"] else "omitted the symbol"
+        diagnostic = f'The message {at} and {symbol}.' if probe["rejected"] else ""
         return f"""
-<section class="panel" id="overall"><div class="panel-head"><div><h2>Overall results v{study["version"]}</h2>{builds}</div>
-<a class="sub" href="../../method/#overall">How scoring works</a></div>
-<div class="study-scroll" role="region" tabindex="0" aria-label="Overall score breakdown">
-<table class="plain"><thead><tr><th>Measure</th><th class="num">Weight</th>{columns}</tr></thead>
-<tbody>{"".join(lines)}</tbody></table></div>
-<p class="sub">All components are points. N/A leaves that weight open. The range shows the possible effect of missing evidence.</p></section>"""
+<section class="panel scorecard" id="overall">
+<div class="panel-head"><div><h2>Overall score {row["score"]:.2f}</h2>
+<p class="sub">{row["coverage"]:.1f}% measured · {E(row["version"])}</p>{limits}</div>
+<a class="sub" href="../../method/#overall">Scoring method v{study["version"]}</a></div>
+{self.components(row)}
+<p class="sub">Clean build and test {row["clean"][0]:,.2f} ms · Parallel builds {row["pair"][0]:,.2f} ms · {peak}</p>
+<p class="sub">Broken edit {verdict} at {probe["stage"]} in {probe["cost"][0]:,.2f} ms. {diagnostic}</p>
+</section>"""
 
     def changes(self, name, slug):
         study = self.data["agentic"]
@@ -531,21 +546,21 @@ class Builder:
 </section>
 {self.breakdown(name)}
 {self.changes(name, row["s"])}
-<section class="intro small"><h2>Historical CLI results</h2></section>
+<section class="intro small" id="cli"><h2>Classic CLI results</h2></section>
 <section class="tiles" id="tiles"></section>
 <section class="panel">
-<div class="panel-head"><div><h2>By kind of program</h2><p class="sub">Index score in each of the {s["families"]} families. The mark is C at 50.</p></div></div>
+<div class="panel-head"><div><h2>CLI scores by program family</h2><p class="sub">The dashed line marks C at 50 points.</p></div></div>
 <div id="families" class="families"></div>
 </section>
 <section class="panel">
 <div class="panel-head">
-<div><h2>All {s["programs"]} programs</h2><p class="sub">Select a program to read its code. Green beats C.</p></div>
+<div><h2>All {s["programs"]} programs</h2><p class="sub">Select a program to read its source. Green marks a win over C.</p></div>
 <div class="controls"><label class="search inline"><span class="sr">Filter programs</span><input id="pfilter" type="search" placeholder="Filter programs" autocomplete="off" spellcheck="false"></label></div>
 </div>
 <div class="table-wrap"><table class="board programs" id="programs"><thead></thead><tbody></tbody></table></div>
 </section>
 <section class="panel" id="run">
-<div class="panel-head"><div><h2>How it was built and run</h2></div></div>
+<div class="panel-head"><div><h2>Build and run commands</h2></div></div>
 <div id="commands"></div>
 </section>
 <nav class="pager" aria-label="Neighbours in the ranking">{pager}</nav>
@@ -560,17 +575,17 @@ class Builder:
 
     def compare(self):
         body = """
-<section class="intro small"><h1>Compare languages</h1><p class="lede">Overall scores, builds and CLI performance.</p></section>
+<section class="intro small"><h1>Compare languages</h1><p class="lede">Green marks a win. If the score ranges overlap, the overall result is uncertain.</p></section>
 <section class="pick" id="pick"></section>
-<section class="tiles duel" id="duel"></section>
-<p class="sub">Overlapping score ranges leave the order uncertain. Clean and paired builds use the new programs. The estimate adds one CLI build to one launch per original program. <a href="../method/#overall">How scoring works</a></p>
+<table class="plain duel" id="duel"></table>
+<p class="sub">Clean and parallel builds use the new programs. The CLI estimate includes one build and one launch per program. Classic CLI scores average points across programs. Speed gives elapsed and CPU time equal weight. <a href="../method/#overall">How scoring works</a></p>
 <section class="panel">
-<div class="panel-head"><div><h2>By kind of program</h2><p class="sub">Index score in each family. The mark is C at 50.</p></div><div class="keys" id="duel-key"></div></div>
+<div class="panel-head"><div><h2>CLI scores by program family</h2><p class="sub">The dashed line marks C at 50 points.</p></div><div class="keys" id="duel-key"></div></div>
 <div id="duel-families" class="families two"></div>
 </section>
 <section class="panel">
 <div class="panel-head">
-<div><h2>The same program in both</h2><p class="sub" id="code-note"></p></div>
+<div><h2>Source comparison</h2><p class="sub" id="code-note"></p></div>
 <div class="controls"><label class="select"><span class="sr">Program</span><select id="program"></select></label></div>
 </div>
 <div class="code-pair" id="code-pair"></div>
@@ -588,7 +603,7 @@ class Builder:
                      for k, title in study["workloads"].items()]
         families = {"New programs": list(study["workloads"]), **self.data["families"]}
         body = f"""
-<section class="intro small"><h1>{s["shared"]} shared programs</h1><p class="lede">Explore {len(additions)} new programs and {s["programs"]} historical CLI programs. Pick one to see the scores and source.</p></section>
+<section class="intro small"><h1>{s["shared"]} shared programs</h1><p class="lede">Pick one of the {len(additions)} new programs or {s["programs"]} Classic CLI programs to compare results and read the source.</p></section>
 <section class="split">
 <aside class="side" id="program-list" aria-label="Programs"></aside>
 <div class="main">
@@ -626,7 +641,7 @@ class Builder:
 
     def missing(self):
         body = """
-<section class="intro"><h1>Nothing here</h1><p class="lede">That page does not exist. The leaderboard has every language.</p>
+<section class="intro"><h1>Page not found</h1><p class="lede">Find a language by name or browse the leaderboard.</p>
 <p class="meta"><a class="btn" href="/">Open the leaderboard</a></p></section>
 """
         return self.shell(title="Not found · Agentic Language Index", description="This page does not exist.", body=body, depth=None, page="")
@@ -682,15 +697,12 @@ class Builder:
             skipped = " ".join(f"{E(n)} {E(why)}." for n, why in s["volume"]["skipped"].items())
             volume = f"<li>A separate check runs 24 programs with 8 times the input. {skipped}</li>\n"
         study = self.data["agentic"]
-        weight_list = "".join(f'<li><b>{group} · {sum(study["weights"][k] for k in keys)}%</b><br>'
-                              + " · ".join(f'{study["labels"][k]} {study["weights"][k]}%' for k in keys)
-                              + "</li>" for group, keys in study["groups"].items())
         raw = " · ".join(f'<a href="../data/changes/{s["edition"]}/{role}.json.gz">{study["devices"][role]} trials</a> · '
                          f'<a href="../data/changes/{s["edition"]}/feedback-{role}.json.gz">Broken edits</a>'
                          for role in study["hosts"])
         values = dict(languages=s["languages"], programs=s["programs"], families=s["families"], edition=s["edition"],
                       date=s["date"], launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
-                      version=study["version"], weights=weight_list, changes=raw, fresh=len(study["workloads"]), cases=study["cases"],
+                      version=study["version"], weights=self.components(), changes=raw, fresh=len(study["workloads"]), cases=study["cases"],
                       repeats=study["repeats"], apps=len(self.data["development"]["counts"]), extra=f'{s["extra"]:,}',
                       workloads="".join(f"<li>{E(title)}</li>" for title in study["workloads"].values()),
                       cpu=E(s["cpu"]), risks=E(risks), history=history, excluded=excluded, count=len(self.data["excluded"]),

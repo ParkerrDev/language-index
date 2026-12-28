@@ -1,31 +1,30 @@
-<section class="intro small"><h1>Add a language</h1><p class="lede">Any language that can run the {{programs}} programs can be ranked. There are two ways in.</p></section>
+<section class="intro small"><h1>Add a language</h1><p class="lede">Send us the compiler and a sample command, or write a port for the {{programs}} CLI programs.</p></section>
 
 <div class="ways">
 <section class="panel way">
-<h2>Suggest it</h2>
-<p class="sub">Two minutes. Tell us where the compiler is and how to run a file. We write the port.</p>
-<p class="actions"><a class="btn primary" href="{{issue}}" rel="noopener">Suggest a language</a></p>
-<p class="sub">Opens a short form on GitHub. You need a GitHub account.</p>
+<h2>Request a port</h2>
+<p class="sub">Link to a public compiler or interpreter and show how to run one file. We can write the port.</p>
+<p class="actions"><a class="btn primary" href="{{issue}}" rel="noopener">Open a GitHub issue</a></p>
+<p class="sub">Requires a GitHub account.</p>
 </section>
 <section class="panel way">
 <h2>Port it yourself</h2>
-<p class="sub">You get a working starter and a check that tells you what is still wrong.</p>
+<p class="sub">Start with Python 3.11 or later and a C compiler.</p>
 <div class="command"><code>git clone {{repo}} && cd language-index</code><button class="btn" type="button" data-copy>Copy</button></div>
 <div class="command"><code>make new NAME="My Language"</code><button class="btn" type="button" data-copy>Copy</button></div>
 <div class="command"><code>make try NAME=my_language TOOLS=/path/to/toolchain</code><button class="btn" type="button" data-copy>Copy</button></div>
-<p class="sub">Needs Python 3.11 or later and a C compiler for the first run.</p>
 </section>
 </div>
 
 <div class="prose">
-<h2>How porting works</h2>
+<h2>Write a port</h2>
+<p>One file defines the syntax and build command for your language. The benchmark uses it to generate each program from the same algorithm.</p>
 <ol>
-<li><code>make new</code> writes one file. It is a complete port that produces C, so <code>make try</code> passes straight away.</li>
-<li>Change it to your language a piece at a time: operators, expressions, statements, then the function header and the build command.</li>
-<li>Run <code>make try</code> after each change. It builds all {{programs}} programs and checks {{answers}} answers. A wrong one shows the program, the input, what came back and what was expected.</li>
+<li><code>make new</code> creates a working C port, so <code>make try</code> passes straight away.</li>
+<li>Replace the C operators, expressions and statements with their equivalents in your language. Then update the function header and build command.</li>
+<li>Run <code>make try</code> after each change. It builds all {{programs}} programs and checks {{answers}} answers. On a mismatch, it prints the program, input, expected answer and actual output.</li>
 <li>When everything passes, open a pull request with that one file.</li>
 </ol>
-<p>You never write the {{programs}} programs by hand. Your file describes how your language spells a loop, a branch and an assignment, and every program is produced from the same shared definition. That is what keeps the algorithm identical everywhere.</p>
 
 <h2>What a language needs</h2>
 <ul>
@@ -47,5 +46,5 @@
 </ul>
 
 <h2>What happens next</h2>
-<p>We check the answers on our machine, then time every language again together in the next edition, so all results come from one session. A language that cannot run the programs is still listed, with the reason: see <a href="../method/#not-measured">not measured</a>.</p>
+<p>We check the answers, then time the port alongside all other languages in the next edition. If we can't run a language, we <a href="../method/#not-measured">publish the reason</a>.</p>
 </div>

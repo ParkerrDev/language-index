@@ -13,7 +13,7 @@
   };
   const tile = (k, v, unit, ...d) => el("div", { class: "tile" }, el("div", { class: "k", text: k }),
     el("div", { class: "v" }, v, unit ? el("small", { text: unit }) : null), el("div", { class: "d" }, ...d));
-  const range = lang.rr[0] === lang.rr[1] ? "holds with any one family left out" : `#${lang.rr[0]} to #${lang.rr[1]} with any one family left out`;
+  const range = lang.rr[0] === lang.rr[1] ? "same rank if any one family is omitted" : `#${lang.rr[0]} to #${lang.rr[1]} with any one family left out`;
   const split = text => text.split(" ");
   const [t, tu] = split(fmt.ms(lang.m[0])), [m, mu] = split(fmt.mem(lang.m[2])), [st, su] = split(fmt.ms(lang.st));
   const interval = lang.vc ? ` (${lang.vc[1]} to ${lang.vc[2]})` : "";
@@ -22,7 +22,7 @@
     tile("Speed", t, tu, lang.vc ? el("span", { class: lang.vc[0] < 1 ? "up" : null, text: fmt.times(lang.vc[0]) + " C", title: "Median time ratio against C across program families, with its interval" }) : "the baseline", interval, " · score ", el("b", { text: fmt.score(lang.x[1]) })),
     tile("Memory", m, mu, versus(lang.m[2], c.m[2]), " · score ", el("b", { text: fmt.score(lang.x[2]) })),
     tile("Code size", fmt.tok(lang.m[3]), "tokens", versus(lang.m[3], c.m[3]), " · score ", el("b", { text: fmt.score(lang.x[3]) })),
-    tile("Startup", st, su, versus(lang.st, c.st), " · not in the index"));
+    tile("Startup", st, su, versus(lang.st, c.st), " · excluded from Classic CLI"));
 
   // Families -----------------------------------------------------------------------
   $("families").replaceChildren(...Object.entries(families).map(([name, v]) =>

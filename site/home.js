@@ -7,12 +7,12 @@
   const base = langs.find(l => l.n === "C");
   const by = slug => langs.find(l => l.s === slug);
   const query = new URLSearchParams(location.search);
-  const foot = `Edition ${summary.edition} · ${summary.date} · ${location.host}`;
+  const foot = `Edition ${summary.edition} · ${summary.date} · Agentic Language Index v${summary.studyVersion}`;
   const named = part => `language-index-${part}-edition-${summary.edition}`;
 
   // Run it locally: the panel opens in place, and the command follows the chosen mode.
   const runModes = [
-    { key: "overall", label: "Overall", note: "This example tests C and Python. Choose a new results folder. The runner uses installed tools and saves the measurements locally." },
+    { key: "overall", label: "Overall", note: "This command tests C and Python with your installed tools. Choose a folder name that doesn't exist yet." },
     { key: "", label: "CLI timing", note: "Times the CLI programs in two sessions and prints a ranked table." },
     { key: " --check", label: "Check answers only", note: "Runs every program on fresh inputs and compares the answers. No timing." },
   ];
@@ -35,7 +35,7 @@
 
   // Startup is measured apart from Classic CLI and scored against C the same way.
   const startup = { key: "startup", label: "Startup", head: "Startup (ms)", title: "Startup",
-    note: "Milliseconds to start, answer one input and exit. Separate in Classic CLI. Taller is faster.",
+    note: "Time to start, answer one input and exit, in ms. Startup is separate from the CLI score.",
     score: (v, c) => against(v[7], c[7]), text: v => fmt.msn(v[7]) };
   const wide = [...measures, startup];
   const all = langs.map(l => ({ lang: l, v: [...LI.values(l), l.st] }));
@@ -44,7 +44,7 @@
     key: label.toLowerCase(), label, overall: true,
     title: label === "Score" ? "Overall score" : label + " score",
     score: v => v.score, text: v => fmt.score(v.score),
-    note: "Stripes show how much missing tests could lower the score.",
+    note: "Missing tests get half credit.",
   }));
 
   // How things are drawn is the reader's own choice: it stays on this device and out of links.
@@ -186,11 +186,31 @@
       el("h2", { text: title }), select), note, box);
   }
 
+  function leaders(classic) {
+    const top = chartRows(classic ? measures[0] : scores[0]).filter(r => picked.has(r.lang)).slice(0, 10);
+    const list = $("leaders");
+    list.closest("figure").hidden = !top.length;
+    const category = classic ? "in Classic CLI" : "overall";
+    $("leaders-title").textContent = picked.count() === langs.length
+      ? "Top " + top.length + " " + category : (classic ? "Classic CLI scores" : "Overall scores");
+    list.style.setProperty("--rows", Math.ceil(top.length / 2));
+    list.replaceChildren(...top.map(({ lang, v }) => {
+      const rank = classic ? lang.r : v.rank;
+      const points = classic ? v[0] : v.score;
+      const title = lang.n + " · " + points.toFixed(2) + " points" +
+        (classic ? "" : " · " + +v.coverage.toFixed(1) + "% measured");
+      return el("li", {}, el("a", {
+        href: root + "languages/" + lang.s + "/" + (classic ? "#cli" : ""), title,
+        "aria-label": "Rank " + rank + ", " + title,
+      }, el("span", { class: "position", text: rank }), logo(lang),
+      el("span", { class: "name", text: lang.n }),
+      el("span", { class: "meter", style: `--c:${lang.c || "var(--neutral)"};--score:${points}%;--low:${classic ? points : v.low}%` }),
+      el("b", { text: points.toFixed(2) })));
+    }));
+  }
+
   function highlights(classic) {
-    const ranking = classic ? measures[0] : scores[0];
-    const top = compactChart($("leaders"), ranking, chartRows(ranking));
-    $("leaders-title").textContent = top.length ? "Top " + top.length + " · " + ranking.title : ranking.title;
-    $("leaders-note").textContent = classic ? "Speed, memory and source tokens" : "Stripes show credit for missing tests";
+    leaders(classic);
     const cards = [
       [{ ...measures[1], text: v => shortValue.format(v[4] * 1000), describe: v => +(v[4] * 1000).toFixed(2) + " µs" },
         "Speed", "Microseconds per CLI run"],
@@ -204,7 +224,7 @@
         el("p", { class: "sub", text: note }), box);
     });
     $("highlights").hidden = !picked.count();
-    $("highlights").replaceChildren(...cards, ...(classic ? [] : panels.map(metricPanel)));
+    $("benchmarks").replaceChildren(...cards, ...(classic ? [] : panels.map(metricPanel)));
   }
 
   // Every language ------------------------------------------------------------
@@ -212,10 +232,16 @@
   const place = LI.rail($("chart"));
   const rank = (lang, i) => measure.key === "index" ? lang.r : measure.key === "score" ? rows[i].v.rank : i + 1;
   const updatePicker = LI.selector($("chart-select"), () => rows.map(r => r.lang), rank);
-  const chartNote = () => measure.note + (look.ref ? " The dashed line marks C." : "");
+  const chartNote = () => (measure.overall ? "Stripes show half credit for missing tests." : measure.note)
+    + (look.ref ? " The dashed line marks C." : "");
+  function legend() {
+    const note = el("span", { text: measure.note, class: measure.overall ? "striped" : null });
+    const ref = el("span", { class: "baseline", text: "C reference" });
+    $("chart-note").replaceChildren(note, ...(look.ref ? [ref] : []));
+  }
   function draw() {
     $("chart-title").textContent = measure.title;
-    $("chart-note").textContent = chartNote();
+    legend();
     shown = chart($("chart"), rows.filter(r => picked.has(r.lang)), measure, { base: baseRow, look });
     updatePicker();
     place();
@@ -251,7 +277,7 @@
   function restyle() {
     const cols = $("chart").querySelector(".cols");
     if (!cols) return;
-    $("chart-note").textContent = chartNote();
+    legend();
     cols.classList.toggle("novals", !look.values);
     cols.classList.toggle("noref", !look.ref);
     cols.style.setProperty("--label", look.label + "px");
@@ -281,7 +307,7 @@
           shown.map(({ lang, v }) => [study.version, measure.key, rank(lang, rows.findIndex(r => r.lang === lang)),
             lang.n, v.score, v.low, v.high, v.coverage]));
       } else LI.csv(named(measure.key) + ".csv",
-        ["place", "language", "version", "index", "speed_score", "memory_score", "code_score", "ms_per_run", "peak_mb", "tokens_per_program", "startup_ms"],
+        ["place", "language", "version", "index", "speed_score", "memory_score", "code_score", "ms_per_run", "peak_mib", "tokens_per_program", "startup_ms"],
         shown.map(({ lang, v }, i) => [i + 1, lang.n, lang.v, ...v.slice(0, 4), v[4], +(v[5] / 1024).toFixed(3), v[6], v[7]]));
       return "Data saved";
     }));
@@ -438,12 +464,12 @@
     const title = () => `${axis(state.y).label} against ${axis(state.x).label.toLowerCase()}`;
     const note = () => {
       const { ax, ay, count } = scene;
-      const where = `${scene.points.length} measured. ${ay.up ? "Up" : "Down"} and ${ax.up ? "right" : "left"} is better.`;
+      const where = `${scene.points.length} measured. Better results are toward the ${ay.up ? "top" : "bottom"} ${ax.up ? "right" : "left"}.`;
       if (scene.points.length === 1) return where;
       if (count === 1) return `${where} ${scene.points.find(p => p.front).l.n} alone is unbeaten on ${state.front === "all" ? "speed, memory and code size together" : "both"}.`;
       return state.front === "all"
         ? `${where} Rings mark the ${count} languages no other entry beats on all three measures.`
-        : `${where} The line joins the ${count} languages nothing else beats on both.`;
+        : `${where} The line joins the ${count} languages on the Pareto frontier.`;
     };
     const ns = "http://www.w3.org/2000/svg";
     const s = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };

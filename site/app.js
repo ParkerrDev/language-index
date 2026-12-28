@@ -26,7 +26,7 @@ const LI = (() => {
   const fmt = {
     score: x => x.toFixed(1), msn, mbn,
     ms: x => msn(x) + " ms",
-    mem: kib => mbn(kib) + " MB",
+    mem: kib => kib < 1024 ? msn(kib) + " KiB" : mbn(kib) + " MiB",
     tok: n => Math.round(n).toLocaleString("en-US"),
     times: r => (r < 10 ? r.toFixed(2) : r < 100 ? r.toFixed(1) : Math.round(r).toLocaleString("en-US")) + "×",
   };
@@ -36,10 +36,10 @@ const LI = (() => {
   // A row is [index, speed, memory, code scores, ms, KiB, tokens]. Charts and
   // columns order by the number they print, scored against C's number.
   const measures = [
-    { key: "index", label: "Index", head: "Index", title: "CLI index", note: "The mean of the speed, memory and code scores. Taller is better.", score: v => v[0], text: v => fmt.score(v[0]) },
-    { key: "speed", label: "Speed", head: "Speed (ms)", title: "Speed", note: "Milliseconds for one run of one program. Taller is faster.", score: (v, c) => against(v[4], c[4]), text: v => msn(v[4]) },
-    { key: "memory", label: "Memory", head: "Memory (MB)", title: "Memory", note: "Peak megabytes of one run. Taller is smaller.", score: (v, c) => against(v[5], c[5]), text: v => mbn(v[5]) },
-    { key: "code", label: "Code size", head: "Code (tokens)", title: "Code size", note: "Tokens of source for one program. Taller is shorter.", score: (v, c) => against(v[6], c[6]), text: v => fmt.tok(v[6]) },
+    { key: "index", label: "Index", head: "Index", title: "CLI index", note: "Speed, memory and source tokens count equally.", score: v => v[0], text: v => fmt.score(v[0]) },
+    { key: "speed", label: "Speed", head: "Speed (ms)", title: "Speed", note: "Milliseconds per run. Taller bars are faster.", score: (v, c) => against(v[4], c[4]), text: v => msn(v[4]) },
+    { key: "memory", label: "Memory", head: "Memory (MiB)", title: "Memory", note: "Peak memory per run in MiB. Taller bars use less memory.", score: (v, c) => against(v[5], c[5]), text: v => mbn(v[5]) },
+    { key: "code", label: "Code size", head: "Code (tokens)", title: "Code size", note: "Source tokens per program. Taller bars use fewer tokens.", score: (v, c) => against(v[6], c[6]), text: v => fmt.tok(v[6]) },
   ];
   const values = lang => [...lang.x, lang.m[0], lang.m[2], lang.m[3]];
 
@@ -85,9 +85,27 @@ const LI = (() => {
   }
 
   function tabs(box, items, current, pick) {
+    box.onkeydown = event => {
+      const index = [...box.children].indexOf(event.target);
+      if (index < 0) return;
+      const n = items.length;
+      const next = { ArrowLeft: (index + n - 1) % n, ArrowRight: (index + 1) % n, Home: 0, End: n - 1 }[event.key];
+      if (next == null) return;
+      event.preventDefault();
+      box.children[next].focus();
+      box.children[next].click();
+    };
     box.replaceChildren(...items.map(m => el("button", {
       type: "button", role: "tab", "aria-selected": String(m.key === current), text: m.label,
-      onclick: () => { for (const b of box.children) b.setAttribute("aria-selected", String(b.textContent === m.label)); pick(m); },
+      tabindex: m.key === current ? "0" : "-1",
+      onclick: event => {
+        for (const b of box.children) {
+          const active = b === event.currentTarget;
+          b.tabIndex = active ? 0 : -1;
+          b.setAttribute("aria-selected", String(active));
+        }
+        pick(m);
+      },
     })));
   }
 
@@ -340,10 +358,11 @@ const LI = (() => {
 
   // A scroll bar that is always there to see and grab, with a step button at each end.
   function rail(box) {
+    const behavior = () => matchMedia("(prefers-reduced-motion:reduce)").matches ? "instant" : "smooth";
     const thumb = el("i");
     const track = el("div", { class: "track" }, thumb);
     const step = dir => el("button", { class: "tool", type: "button", "aria-label": dir < 0 ? "Scroll left" : "Scroll right",
-      onclick: () => box.scrollBy({ left: dir * box.clientWidth * 0.8, behavior: "smooth" }) }, icon(dir < 0 ? "left" : "right"));
+      onclick: () => box.scrollBy({ left: dir * box.clientWidth * 0.8, behavior: behavior() }) }, icon(dir < 0 ? "left" : "right"));
     const back = step(-1), on = step(1);
     const bar = el("div", { class: "rail" }, back, track, on);
     function place() {
@@ -361,11 +380,11 @@ const LI = (() => {
     thumb.addEventListener("pointermove", e => {
       if (grab) box.scrollLeft = grab.left + (e.clientX - grab.x) * (box.scrollWidth - box.clientWidth) / Math.max(1, track.clientWidth - thumb.offsetWidth);
     });
-    thumb.addEventListener("pointerup", () => { grab = null; });
-    track.addEventListener("pointerdown", e => {
+    thumb.addEventListener("lostpointercapture", () => { grab = null; });
+    track.addEventListener("click", e => {
       if (e.target !== track) return;
       const at = (e.clientX - track.getBoundingClientRect().left) / track.clientWidth;
-      box.scrollTo({ left: at * box.scrollWidth - box.clientWidth / 2, behavior: "smooth" });
+      box.scrollTo({ left: at * box.scrollWidth - box.clientWidth / 2, behavior: behavior() });
     });
     box.addEventListener("scroll", place, { passive: true });
     new ResizeObserver(place).observe(box);
@@ -381,6 +400,18 @@ const LI = (() => {
   }
 
   // Header: theme switch and language search.
+  const menu = document.querySelector(".menu");
+  const header = menu.closest("header");
+  const setMenu = open => menu.setAttribute("aria-expanded", String(open));
+  menu.addEventListener("click", () => setMenu(menu.getAttribute("aria-expanded") !== "true"));
+  document.addEventListener("click", e => { if (!menu.contains(e.target)) setMenu(false); });
+  header.addEventListener("focusout", e => { if (!header.contains(e.relatedTarget)) setMenu(false); });
+  header.addEventListener("keydown", e => {
+    if (e.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+      setMenu(false);
+      menu.focus();
+    }
+  });
   const html = document.documentElement;
   document.getElementById("theme").addEventListener("click", () => {
     const dark = html.dataset.theme ? html.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;

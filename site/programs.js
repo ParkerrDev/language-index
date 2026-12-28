@@ -12,7 +12,7 @@
     { key: "index", label: "Execution", note: "Time, CPU and peak memory count equally. Higher is better.",
       score: v => v[0], text: v => v[0].toFixed(2) },
     ...["Time", "CPU", "Memory"].map((label, i) => ({
-      key: label, label, note: i === 2 ? "Peak memory in KiB. Taller is smaller." : "Milliseconds. Taller is faster.",
+      key: label, label, note: i === 2 ? "Peak memory in KiB. Taller bars use less memory." : "Time in milliseconds. Taller bars are faster.",
       score: (v, c) => LI.against(v[i + 1], c[i + 1]),
       text: v => i === 2 ? fmt.tok(v[3]) : v[i + 1].toFixed(3),
     })),

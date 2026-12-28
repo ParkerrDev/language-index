@@ -19,12 +19,12 @@
     defect: "Broken edit", diagnostics: "Diagnostics", pair: "Parallel builds",
   }[k] || study.labels[k]);
   const views = {
-    overall: ["Score breakdown", "Select a score for the individual tests."],
+    overall: ["Score breakdown", "Select a score to see each test."],
     all: ["All measures", "Each test scores up to 100. Percentages show its weight. N/A means unmeasured."],
     build: ["Build and test", "Clean builds include a test. For paired builds we count the slower time, total CPU and higher peak memory."],
     runtime: ["Runtime and source", "Program scores combine time, CPU and memory. Source counts cover the complete CLI suite."],
     checks: ["Checks and proofs", "Every replay must match the expected output. N/A means unmeasured."],
-    sensitivity: ["Rank sensitivity", "Drop one category at a time. Pareto counts rivals that beat this language even with missing tests resolved in its favor."],
+    sensitivity: ["Rank sensitivity", "Each column drops one category. A Pareto rival ties or beats this language in every category and wins at least one, even if missing tests favor this language."],
     shared: ["Shared tests", "These tests account for " + weight(study.common) + "% of the score."],
     cli: ["Classic CLI", "Speed, peak memory and source tokens count equally. Startup is separate."],
   };
@@ -54,7 +54,7 @@
     score, common: column("Shared tests", r => r.common),
     build: cost("CLI suite build", "build", 0), clean: cost("Clean and check", "clean", 0),
     pair: cost("Simultaneous builds", "pair", 0), cpu: cost("Simultaneous CPU", "pair", 1),
-    cores: column("Pair cores", r => r.pairCores, fmtScore, true, "cores"),
+    cores: column("Average cores", r => r.pairCores, fmtScore, true, "cores"),
     memory: cost("Simultaneous peak", "pair", 2), edit: cost("Application edit", "edit", 0),
   };
 
@@ -75,12 +75,12 @@
       case "shared": return [metrics.common, ...study.common.map(component)];
       case "checks": return [column("Coverage", r => r.groups.Checks.coverage, percent),
         ...study.groups.Checks.map(component), ...(primary === "all" ? [] : [
-          column("Error time", r => r.probe.rejected ? r.probe.cost[0] : null, time, true, "ms"),
+          column("Time to error", r => r.probe.rejected ? r.probe.cost[0] : null, time, true, "ms"),
           column("Output replays", r => data.replays[primary]?.[r.name], fmt.tok)])];
       case "build": return [metrics.build, cost("Build CPU", "build", 1), cost("Build peak", "build", 2),
         cost("Build + tests", "project", 0), metrics.clean, cost("Clean CPU", "clean", 1),
         cost("Clean peak", "clean", 2), metrics.pair, metrics.cpu, metrics.memory, metrics.cores, metrics.edit,
-        column("Pair elapsed", r => r.pairElapsed, time, true, "ms")];
+        column("Total elapsed", r => r.pairElapsed, time, true, "ms")];
       case "runtime": return [column("Run time", r => r.lang.m[0], time, true, "ms"),
         column("CPU time", r => r.lang.m[1], time, true, "ms"), column("Peak memory", r => r.lang.m[2], memory, true, "KiB"),
         column("Startup", r => r.lang.st, time, true, "ms"), column("Tokens per program", r => r.lang.m[3], fmt.tok, true),
@@ -103,10 +103,9 @@
         const partial = row.partial?.includes(k);
         const value = row.parts[k];
         const maxPoints = study.weights[k];
-        const points = value == null ? null : fmtScore(value);
+        const points = value == null ? "N/A" : fmtScore(value) + (partial ? "*" : "");
         return el("div", {}, el("dt", { text: label(k) }),
-          el("dd", { class: points == null ? "unset" : null,
-            text: points == null ? "N/A" : points + " · " + maxPoints + "%" + (partial ? "*" : "") }));
+          el("dd", {}, maxPoints + "%", el("b", { class: value == null ? "unset" : null, text: points })));
       });
       return el("section", {}, el("h3", { text: name + " · " + earned }), el("p", { class: "sub", text: max + "% weight · " + percent(g.coverage) + " measured" }), el("dl", {}, entries));
     });
@@ -118,12 +117,12 @@
     const bounds = range.format(row.low, row) + " points · Possible rank " + ranks.format(row.possibleRank[0], row);
     const rivals = row.dominatedBy;
     const comparison = rivals.length
-      ? "Ahead in every category or tied, with at least one win: " + rivals.join(", ") + "."
-      : "No rival is certain to match or beat all four categories with at least one win.";
+      ? "Languages that tie or beat this one in every category and win at least one include " + rivals.join(", ") + "."
+      : "No language has a guaranteed advantage across all categories.";
     const evidence = replays ? " All " + replays + " application replays matched." : "";
     const partial = row.partial?.length ? " * Build CPU and memory are unknown." : "";
     const unknown = primary === "all" ? "N/A means at least one device lacks a result. Totals include results from the other devices. " :
-      row.coverage < 100 ? "Missing measurements receive half credit. N/A means unmeasured. " : "";
+      row.coverage < 100 ? "N/A means we have no result for that test. It gets half credit. " : "";
     return el("tr", { class: "breakdown", id: "details-" + row.lang.s },
       el("td", { colspan: table.tHead.rows[0].cells.length }, el("div", { class: "details-body" },
         el("strong", { text: row.name + " · " + bounds }), timing, el("div", { class: "parts" }, panels),
@@ -244,7 +243,7 @@
     }
     const full = ordered.filter(r => r.coverage === 100).length;
     $("overall-note").textContent = view === "overall" && full < ordered.length
-      ? full + " of " + ordered.length + " languages have complete results. Missing tests receive half credit."
+      ? full + " of " + ordered.length + " languages have complete results. Missing tests get half credit."
       : views[view][1];
     $("overall-status").textContent = (visible.length === ordered.length ? visible.length : visible.length + " of " + ordered.length) + " languages";
     $("overall-csv").disabled = !visible.length || (cli && !!scope.value && !scopes);
