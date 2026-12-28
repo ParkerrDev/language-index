@@ -26,12 +26,12 @@ from . import step
 NAME = "Sigil"
 KEY = "sigil"
 NOTE = "Native build through Cranelift. Every function carries Sigil's mandatory intent, requires, ensures and effects clauses, which count as tokens."
-VERSION = "0.0.0 (1fe07cf)"
+VERSION = "0.0.0 (0397e7f)"
 SOURCE = "https://github.com/goodnasubi/sigil"
-REVISION = "1fe07cf65db8715a936a5877165f21887a0cb19a"
+REVISION = "0397e7fe24aa74b7eea31564c1f98a989f054855"
 LICENSE = "MIT"
 TOOL = "sigil"
-DIGEST = "5962b2eb2b045884a5562983e2e515cd1b3b3655c47a978659b0c0d69b47afdb"
+DIGEST = "ba98dc4352f2695ca055994a73a263a8802d5cc54f86685b192473cd1764afb6"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

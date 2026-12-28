@@ -138,7 +138,8 @@ def matched(data, latest):
         f"<p>{comparison(data)}</p>{batch}"
         f'<p class="caption">{date_label(latest["finished"])} UTC · Metal {latest["revision"][:8]} · '
         f'{escape(data["model"])} · Linux · Two sessions on one shared machine.</p>'
-        '<p><a href="leaderboard.html">Overall leaderboard</a> · <a href="leaderboard.html#pareto">Pareto frontier</a> · '
+        '<p><a href="https://language-index.parkerhunt.me/development/">Development benchmarks</a> · '
+        '<a href="leaderboard.html">CLI leaderboard</a> · <a href="leaderboard.html#pareto">Pareto frontier</a> · '
         '<a href="leaderboard.html#compare">Head to head</a> · <a href="leaderboard.html#run">Run locally</a></p>'
         '<details><summary>Run conditions and previous results</summary>'
         f'<p>{data["measured"]:,} timed launches{probe}.'

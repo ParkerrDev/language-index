@@ -36,6 +36,8 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from .. import build_cost
+
 MODULES = (
     "agentica",
     "aicore",
@@ -148,7 +150,7 @@ def run_env(module, folder):
 
 def step(args, cwd, env=None, timeout=900):
     """Run one build step quietly and fail loudly."""
-    proc = subprocess.run(
+    proc = build_cost.invoke(
         [str(a) for a in args],
         cwd=cwd,
         env={**os.environ, **(env or {})},

@@ -13,7 +13,7 @@ from .catalog import SITE
 from .functional_build import required
 from .toolchains import LANGS, files
 
-MODULES = """analysis.py correctness.py robustness.py volume.py build.py cases.py drivers.py emit.py local.py ports.py programs.py
+MODULES = """analysis.py correctness.py robustness.py volume.py build_cost.py build.py cases.py drivers.py emit.py local.py ports.py programs.py
 functional.py functional_build.py fire.py omega.py koru.py frozen.json.gz short.py run.py toolchains.py score.py startup.py tokens.py tokens.json formatted.kova design.md expanded.md Cargo.lock.in Cargo.toml.in clippy.toml"""
 
 

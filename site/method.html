@@ -1,15 +1,15 @@
-<section class="intro small"><h1>Method</h1><p class="lede">One definition of each program, written out in every language, run under the same rules, and every answer checked.</p></section>
+<section class="intro small"><h1>Method</h1><p class="lede"><a href="../development/#scoring">Development scoring</a> covers edits, builds, diagnostics, verification and larger applications. This page explains the historical CLI index.</p><p class="lede">One definition of each program, written out in every language, run under the same rules, and every answer checked.</p></section>
 
 <div class="steps">
 <div><b>1. Same programs</b><span>{{programs}} small programs in {{families}} families. Each language's version is generated from one shared definition, so the algorithm never differs.</span></div>
-<div><b>2. Same run</b><span>One launch answers {{batch}} inputs. Every launch runs on one reserved core, in shuffled order, in two separate sessions.</span></div>
+<div><b>2. Same run</b><span>One launch answers {{batch}} inputs. The collector pins launches to one CPU and shuffles their order in two separate sessions.</span></div>
 <div><b>3. Checked answers</b><span>A run only counts if its output matches exactly and it prints no errors. {{outputs}} answers were checked in this edition.</span></div>
 </div>
 
 <div class="prose">
 <h2>Who it is for</h2>
-<p>The index is for choosing the language a coding agent writes. It counts what an agent pays for: run time, memory, and the tokens of source it has to read and write. It does not say which language people enjoy, and it does not test how well a model writes each language.</p>
-<h2>The score</h2>
+<p>The CLI index measures runtime, memory and source length on small programs. It cannot predict how well a model writes each language.</p>
+<h2>The CLI score</h2>
 <p>For each program and each measure, a language gets <code>100 × C / (C + its cost)</code>. Equal to C is 50. Half the cost of C is 66.7. Twice the cost is 33.3.</p>
 <ul>
 <li><b>Speed</b>: the mean of the wall time score and the CPU time score.</li>
@@ -19,10 +19,11 @@
 <p>A program's index is the mean of those three. A language's index is the mean over all {{programs}} programs. Adding or removing another language never changes a score, because every score is measured against C alone.</p>
 <p>Startup time is measured separately and is not part of the index.</p>
 
-<h2>Keeping it fair</h2>
+<h2>Keeping it fair</h2><p>After timing, the digest of the finished trials seeds extra cases for every program. Replay checks them alongside the fixed audit inputs. The program definitions are public, so optimization for known algorithms remains possible.</p>
+<p>Download this edition's <a href="../data/checks/{{run}}">extra answer checks</a> and <a href="../data/startup/{{run}}">startup trials</a>.</p>
 <ul>
 <li>Each language uses its default integer behaviour and its documented release build.</li>
-<li>Layout follows the language's own formatter, so token counts are not tuned by hand.</li>
+<li>Where a formatter is available, it controls layout. Choice of syntax and shared code can still affect token counts.</li>
 <li>No program calls into another language.</li>
 <li>Variable and function names follow the shared programs. The exception is Metal, whose short forms only have single-letter registers, which can save tokens over a named variable.</li>
 <li>The site is run by the author of Metal, which is ranked here. That is why every source file, input, answer and timing is published, and why the build that produces this site is public.</li>
@@ -47,7 +48,9 @@
 {{moved}}
 <p>Read small leads with care. All of it comes from one build of each language on one shared laptop, so a gap of a percent or two can be noise. The first two on each measure:</p>
 <ul>{{leads}}</ul>
+<div class="study-scroll" role="region" tabindex="0" aria-label="Editions and raw data">
 <table class="plain"><thead><tr><th>Edition</th><th>Finished</th><th class="num">Languages</th><th>Data</th><th>SHA-256</th></tr></thead><tbody>{{history}}</tbody></table>
+</div>
 
 <h2 id="run">Run it yourself</h2>
 <p>One command times {{kit}} of the languages on your machine in about a minute. Nothing is installed or uploaded.</p>

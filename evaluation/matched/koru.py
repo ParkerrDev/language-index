@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+
+from . import build_cost
 import tempfile
 
 from .cases import NUMERIC, TASKS
@@ -14,7 +16,7 @@ from .emit import body
 from .functional import live, writes
 
 VERSION = "0.1.7"
-COMMIT = "47f27a77c4f9e9ea30451194da21c6c9c4060059"
+COMMIT = "8630f215d5450a05f0ce7fed8ee39291d7dbb2cc"
 ZIG = "0.15.2"
 LABEL = f"Koru {VERSION} ({COMMIT[:9]}, Zig {ZIG}, ReleaseFast)"
 # Zig 0.15.2 cannot link this host's crt1.o, so the build names a glibc and keeps native CPU features.
@@ -335,7 +337,7 @@ def build(folder):
     with tempfile.TemporaryDirectory(dir=folder) as work:
         for name in ("Suite.k", "Suite.kz"):
             shutil.copyfile(Path(folder) / name, Path(work) / name)
-        subprocess.run(
+        build_cost.invoke(
             [koruc, "build", "-O", "ReleaseFast", "Suite.k"],
             cwd=work, env=env, check=True, timeout=900, stdout=subprocess.DEVNULL,
         )

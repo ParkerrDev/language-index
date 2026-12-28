@@ -1,0 +1,16 @@
+<section class="prose" id="scoring">
+<h2>How the development score works</h2>
+<p>{{weights}}</p>
+<p>First compare costs on the same device. Each earns <code>100 × C / (C + cost)</code> points. Matching C earns 50. We average wall time, CPU time and the largest process peak within each workload, then give the workloads equal weight. We score each device separately. The combined score requires native measurements on every device and gives each device one vote. Two Linux machines therefore carry twice the weight of the Mac.</p>
+<p>These are provisional weights. The range shows what would happen if every missing optional result received zero or full credit. Sorting uses the midpoint. This range describes missing evidence only. Sampling noise can also change the order.</p>
+<h3>Feedback and runtime</h3>
+<p>After warmup, each round builds two fresh projects, changes a filter and rebuilds, then tries two different edits at once in independent directories. Each cycle ends with a checked answer. An interpreter goes straight to the check. The pair ends when both answers arrive. Shared compiler caches can be warm. Paired CPU time is summed and peak memory is the larger process peak. Neither measures desktop responsiveness.</p>
+<p>Search scans generated track records. Audio filters byte samples. Events count pairs of matching category IDs. Telemetry parses decimal records. Timings include launching the program and reading and writing data. Each row uses the median of repeated runs. Every replay must match an independent answer.</p>
+<h3>Source and evidence</h3>
+<p>Source covers the complete submitted files and manifests, averaged over three tokenizers. These are static counts. Prompt costs, retries and model success rates remain unmeasured.</p>
+<p>Safety checks clean rejection of malformed data and detection of an invalid index edit. Strictness checks an unused binding and a discarded expression. Diagnostics check rejection and line locations for a misspelling and a wrong argument count. For compiled ports we inspect the build only. For scripts we run the edited branch. These probes cover a small set of mistakes. They cannot establish general memory safety or detect every slow algorithm.</p>
+<p>Repeatability compares executable bytes from two build directories. Embedded paths and build IDs can change the result. Scripts have no binary comparison. A separate proof checks the audio rounding rule on every possible pair of bytes and must reject a faulty implementation. It covers one helper. A missing proof means we have no result for this protocol.</p>
+<h3>Reproduce the study</h3>
+<p>Compiler versions, operating systems and flags can all affect the comparison. The Metal stream port uses the native stream builder with no optimized task lowering. A cross-built executable contributes only to runtime on its destination. The author of Metal runs this index.</p>
+<p><a href="{{source}}">Protocol and programs</a> · <a href="runner.zip" download>Download portable runner</a> · <a href="../data/development/index.json" download>Scores and components</a> · <a href="{{raw}}" download>Raw development trials</a> · <a href="{{builds}}" download>Raw CLI builds</a></p>
+</section>

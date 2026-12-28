@@ -5,12 +5,12 @@ from . import hlang, step
 NAME = "HV"
 KEY = "hv"
 NOTE = "hvc build -O3 with the strict policy. Each launch includes the Broker, Target and sandbox setup."
-VERSION = "0.1.0"
-SOURCE = "https://github.com/hlangdev/hv-lang/releases/tag/v0.1.0"
-REVISION = "3100e3dbed4c97937b474610749e266fbc8f31eb"
+VERSION = "0.1.1"
+SOURCE = "https://github.com/hlangdev/hv-lang/releases/tag/v0.1.1"
+REVISION = "c3a7ce6d0edb482a151688c15d1e986973ef650e"
 LICENSE = "Apache-2.0"
 TOOL = "bin/hvc"
-DIGEST = "7932184c1d0e421830122af07479ef5e17db9147f53c6296ec88e74fc47597e2"
+DIGEST = "b3a041e3f75c5d632757dfd12e2a98ed0766d4690e4c6f0f755943828a31f049"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

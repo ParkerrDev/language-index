@@ -35,11 +35,13 @@
   async function draw() {
     history.replaceState(null, "", `?a=${a.s}&b=${b.s}&p=${program}`);
     $("duel").replaceChildren(
-      tile("Agentic Language Index", l => fmt.score(l.x[0]), l => l.x[0]),
+      tile("CLI index", l => fmt.score(l.x[0]), l => l.x[0]),
       tile("Speed", l => fmt.ms(l.m[0]), l => l.x[1]),
       tile("Memory", l => fmt.mem(l.m[2]), l => l.x[2]),
       tile("Code size", l => fmt.tok(l.m[3]) + " tokens", l => l.x[3]),
-      tile("Startup", l => fmt.ms(l.st), l => against(l.st, c.st)));
+      tile("Startup", l => fmt.ms(l.st), l => against(l.st, c.st)),
+      tile("Est. build and test", l => l.estimatedPass ? fmt.ms(l.estimatedPass[1]) : "N/A",
+        l => l.estimatedPass ? -l.estimatedPass[1] : NaN));
     const mine = [a, b, program];
     const scopes = await load("scopes.json");
     if (mine[0] !== a || mine[1] !== b) return;

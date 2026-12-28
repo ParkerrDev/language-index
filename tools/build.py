@@ -113,6 +113,8 @@ def study():
             m=[sig(data["overall"][name][0]), sig(data["overall"][name][1]),
                round(data["overall"][name][2]), round(data["overall"][name][3])],
             st=sig(data["startup"]["ms"][name]) if data.get("startup") else None,
+            build=data.get("builds", {}).get(name),
+            estimatedPass=data.get("estimatedPass", {}).get(name),
             vc=[sig(test["ratio"], 3), sig(test["interval"][0], 3), sig(test["interval"][1], 3)] if test else None,
             cat=bool(module),
         )
@@ -161,6 +163,7 @@ def study():
         run=run_name, languages=len(names), programs=len(tasks), families=len(data["programs"]),
         launches=data["measured"],
         cpu=data["model"], risks=data["host"]["risks"], batch=data["batch"],
+        versionChanges=data.get("versionChanges", []),
         history=[dict(edition=v["edition"], finished=v["finished"][:10], languages=v["implementations"],
                       file=k, sha256=v["sha256"]) for k, v in data["history"].items()],
         volume=dict(sizes=data["volume"]["sizes"], skipped=data["volume"].get("skipped", {}))
@@ -172,6 +175,7 @@ def study():
         for t in tasks
     ]
     return dict(langs=langs, details=details, scopes=scopes, summary=summary,
+                development=data.get("development"),
                 programs=program_list, families=data["programs"], excluded=data["excluded"],
                 volume=data.get("volume"))
 
@@ -212,7 +216,8 @@ class Builder:
         up = "/" if depth is None else "../" * depth
         nav = "".join(
             f'<a href="{up}{href}"{" aria-current=page" if key == page else ""}>{label}</a>'
-            for key, href, label in (("home", "", "Leaderboard"), ("compare", "compare/", "Compare"),
+            for key, href, label in (("home", "", "Leaderboard"), ("development", "development/", "Development"),
+                                     ("compare", "compare/", "Compare"),
                                      ("programs", "programs/", "Programs"), ("method", "method/", "Method"),
                                      ("submit", "submit/", "Submit"))
         )
@@ -273,11 +278,10 @@ class Builder:
         outputs = f"{s['launches'] * s['batch']:,} answers checked"
         body = f"""
 <section class="intro">
-<p class="eyebrow">For coding agents, not for people</p>
-<h1>Which language should your agent write?</h1>
-<p class="lede">{s["languages"]} languages on the same {s["programs"]} programs, ranked on what an agent pays for: run time, memory and tokens of code. It does not rank what people like to write. C is fixed at 50.</p>
-<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span><span>{s["launches"]:,} timed runs</span><span>{outputs}</span></p>
-<p class="actions"><button class="btn primary" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run it locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
+<h1>What does an edit cost?</h1>
+<p class="lede">Compare edit times for {len(self.data["development"]["counts"])} languages and build costs for the full {s["languages"]}-language CLI suite.</p>
+<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span><span>{s["launches"]:,} timed CLI runs</span><span>{outputs}</span></p>
+<p class="actions"><a class="btn primary" href="development/#builds">All build costs</a><a class="btn" href="#cli">CLI leaderboard</a><button class="btn" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
 <div><h2>Run it on your machine</h2><p class="sub">{len(kit)} of the languages, from checksummed downloads, in about a minute.</p></div>
@@ -289,10 +293,14 @@ class Builder:
 <p class="sub"><a href="bench.py">Read the installer</a> · <a href="{REPO}#run-the-benchmarks">More options</a></p>
 </div>
 </section>
+{self.workflow_panel()}
+<section class="intro small" id="cli"><h2>Command-line benchmarks</h2>
+<p class="sub">{s["languages"]} languages · {s["programs"]} small programs · {E(s["cpu"])} · One Linux machine</p>
+<p class="sub">The historical CLI score gives equal weight to run time, peak memory and code tokens. C scores 50. Builds and diagnostics appear in the development study.</p></section>
 <section class="trio" id="highlights" aria-label="Leaders by measure"></section>
 <section class="panel" id="chart-panel">
 <div class="panel-head">
-<div><h2 id="chart-title">Agentic Language Index</h2><p id="chart-note" class="sub"></p></div>
+<div><h2 id="chart-title">CLI index</h2><p id="chart-note" class="sub"></p></div>
 <div class="seg" id="chart-measure" role="tablist" aria-label="Measure"></div>
 </div>
 <div class="toolbar"><div id="chart-select"></div><div class="kit" id="chart-tools"></div></div>
@@ -322,7 +330,7 @@ class Builder:
 </section>
 <section class="panel" id="board-panel">
 <div class="panel-head">
-<div><h2>Leaderboard</h2><p class="sub" id="board-note"></p></div>
+<div><h2>CLI leaderboard</h2><p class="sub" id="board-note"></p></div>
 </div>
 <div class="toolbar">
 <label class="search big"><span class="sr">Search the leaderboard</span>{SEARCH}<input id="filter" type="search" placeholder="Search languages: rust, go, zig" autocomplete="off" spellcheck="false"><span class="count" id="board-count" aria-live="polite"></span></label>
@@ -337,12 +345,59 @@ class Builder:
 <details id="not-measured"><summary>{len(self.data["excluded"])} languages from agentlanguages.dev were not measured</summary><div id="excluded"></div></details>
 </section>
 """
-        inline = dict(langs=self.data["langs"], summary=s, families=list(self.data["families"]),
+        inline = dict(langs=self.data["langs"], summary=s, development=self.data["development"], families=list(self.data["families"]),
                       programs=self.data["programs"], excluded=self.data["excluded"])
         return self.shell(
-            title=f"Agentic Language Index: {s['languages']} programming languages ranked for coding agents",
-            description=f"Which language should an AI agent write? {s['languages']} languages on the same {s['programs']} programs, ranked on run time, memory and tokens of code. Read every program and every result.",
-            body=body, depth=0, page="home", scripts=("shot.js", "home.js"), inline=inline)
+            title="Agentic Language Index | Build time, runtime and development",
+            description=f"Compare development, build resources and checked application results. Explore the {s['languages']}-language CLI benchmarks separately.",
+            body=body, depth=0, page="home", scripts=("shot.js", "home.js", "development.js"), inline=inline)
+
+    def workflow_panel(self, detail=False):
+        if not self.data["development"]:
+            return ""
+        href = "#scoring" if detail else "development/#scoring"
+        return f"""
+<section class="panel workflow" id="workflow">
+<div class="panel-head"><div><h2>Development leaderboard</h2><p class="sub" id="host-info"></p></div>
+<label class="select named"><span>Device</span><select id="host-select"></select></label></div>
+<div class="toolbar">
+<div class="seg" id="work-view" role="tablist" aria-label="Results"></div>
+<label class="select named" id="runtime-control" hidden><span>Measure</span><select id="runtime-measure"><option>Elapsed time</option><option>CPU time</option><option>Peak RSS</option></select></label>
+<a class="sub" href="{href}">How scoring works</a></div>
+<p class="sub" id="work-note" aria-live="polite"></p>
+<div class="study-scroll" tabindex="0" role="region" aria-label="Development results">
+<table class="board study-table" id="work-results"><thead></thead><tbody></tbody></table></div>
+<p class="sub more" id="work-coverage"></p></section>"""
+
+    def development(self):
+        s, dev = self.data["summary"], self.data["development"]
+        source = f'{REPO}/tree/master/evaluation/matched/development'
+        raw = f'../data/development/{s["edition"]}.json.gz'
+        builds = f'../data/builds/{s["edition"]}.json'
+        rubric = (SITE / "development.html").read_text()
+        rubric = rubric.replace("{{source}}", source).replace("{{raw}}", raw).replace("{{builds}}", builds)
+        rubric = rubric.replace("{{weights}}", " · ".join(
+            f'{E(k.capitalize())} {v}%' for k, v in dev["weights"].items()))
+        body = f"""
+<section class="intro small">
+<h1>From edit to answer</h1>
+<p class="lede">See how long one change takes, what happens with two simultaneous builds and which mistakes the tools catch.</p>
+<p class="meta"><span>Edition {s["edition"]}</span><span>Snapshot {self.snapshot()}</span>
+<span>{len(dev["counts"])} application ports</span><span>{len(dev["hosts"])} of {len(dev["labels"])} devices</span></p>
+</section>{self.workflow_panel(True)}
+<section id="builds" class="panel workflow">
+<div class="panel-head"><div><h2>Build and test the CLI suite</h2>
+<p class="sub">{s["languages"]} languages · {s["programs"]} programs per suite · {E(s["cpu"])}</p></div>
+<label class="search inline"><span class="sr">Filter builds</span><input type="search" id="filter-builds" placeholder="Filter languages"></label></div>
+<p class="sub">One release build per compiled language, timed alone. N/A means there was no separate build step. CPU time includes child processes the build waited for. Peak RSS is the largest process peak.</p>
+<p class="sub">Estimated total adds the build time to one test pass. We estimate the pass by adding the typical time for each program run in sequence. This estimate excludes the test runner and does not affect either score.</p>
+<div class="study-scroll builds" tabindex="0" role="region" aria-label="Build costs">
+<table class="board study-table" id="build-results"><thead></thead><tbody></tbody></table></div>
+</section>{rubric}"""
+        return self.shell(title="Development | Agentic Language Index",
+                          description="Compare edit cycles, parallel builds, diagnostics and application costs by device.",
+                          body=body, depth=1, page="development", path="development/", scripts=("development.js",),
+                          inline=dict(langs=self.data["langs"], development=dev, summary=s))
 
     def language(self, name):
         d = self.data["details"][name]
@@ -352,6 +407,12 @@ class Builder:
             for label, url in (("Website", info["site"]), ("Source code", info["source"])) if url
         )
         facts = [("Version", row["v"]), ("License", info["license"]), ("Measured as", info["impl"] if info["impl"].lower() != name.lower() else None)]
+        if row.get("build"):
+            elapsed, cpu, peak = row["build"]
+            facts.extend([("Suite build", f"{elapsed:,.2f} ms"), ("Build CPU", f"{cpu:,.2f} ms"),
+                          ("Build peak", f"{peak / 1024:,.2f} MiB")])
+        else:
+            facts.append(("Suite build", "No separate step"))
         chips = "".join(f"<div><dt>{k}</dt><dd>{E(str(v))}</dd></div>" for k, v in facts if v)
         note = f'<p class="note">{E(info["note"])}</p>' if info["note"] else ""
         order = self.data["langs"]
@@ -367,7 +428,7 @@ class Builder:
 <section class="card hero">
 <div class="id">
 <img class="logo xl" src="../../logos/{E(row["g"])}" alt="" width="64" height="64">
-<div><h1>{E(name)}</h1><p class="rank">#{row["r"]} of {s["languages"]}</p></div>
+<div><h1>{E(name)}</h1><p class="rank">CLI rank #{row["r"]} of {s["languages"]}</p></div>
 </div>
 <dl class="facts">{chips}</dl>
 <div class="actions">{links}<a class="btn" href="../../sources/{row["s"]}.zip" download>Download all {s["programs"]} programs</a><a class="btn ghost" href="../../compare/?a={row["s"]}">Compare</a></div>
@@ -395,15 +456,16 @@ class Builder:
                       summary=dict(languages=s["languages"], programs=s["programs"]),
                       c=next(r for r in order if r["n"] == "C"))
         return self.shell(
-            title=f"{name}: rank {row['r']} of {s['languages']} · Agentic Language Index",
-            description=f"{name} scores {row['x'][0]:.1f} on the Agentic Language Index. Results and source for all {s['programs']} programs.",
+            title=f"{name} · CLI rank {row['r']} of {s['languages']} · Agentic Language Index",
+            description=f"{name} scores {row['x'][0]:.1f} on the CLI index. Results and source for all {s['programs']} programs.",
             body=body, depth=2, page="language", scripts=("language.js",), inline=inline, path=f"languages/{row['s']}/")
 
     def compare(self):
         body = """
-<section class="intro small"><h1>Compare</h1><p class="lede">Two languages, the same programs, side by side.</p></section>
+<section class="intro small"><h1>Compare CLI results</h1><p class="lede">Two languages, the same programs, side by side. <a href="../development/">Compare development costs</a></p></section>
 <section class="pick" id="pick"></section>
 <section class="tiles duel" id="duel"></section>
+<p class="sub">The estimate adds one build to one launch per program. <a href="../development/#builds">See the build costs</a></p>
 <section class="panel">
 <div class="panel-head"><div><h2>By kind of program</h2><p class="sub">Index score in each family. The mark is C at 50.</p></div><div class="keys" id="duel-key"></div></div>
 <div id="duel-families" class="families two"></div>
@@ -486,12 +548,13 @@ class Builder:
         number = self.data["summary"]["edition"]
         notes = (ROOT / f"evaluation/matched/edition{number}.md").read_text()
         table = notes.partition("<!-- updated entries -->")[2].partition("<!-- end -->")[0]
-        names = [line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| ")][1:]
+        listed_in_notes = [line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| ")][1:]
+        names = sorted(set(listed_in_notes) | set(self.data["summary"]["versionChanges"]))
         if not names:
             return ""
         listed = ", ".join(E(n) for n in names[:-1]) + (" and " if len(names) > 1 else "") + E(names[-1])
         link = f'<a href="{REPO}/blob/master/evaluation/matched/edition{number}.md">edition {number} notes</a>'
-        return f"<p>Edition {number} updates {listed}. The {link} list the versions and source revisions.</p>"
+        return f"<p>Edition {number} updates {listed}. See the {link} for details.</p>"
 
     def method(self):
         s = self.data["summary"]
@@ -520,7 +583,7 @@ class Builder:
                       date=self.snapshot(), launches=f"{s['launches']:,}", outputs=f"{s['launches'] * s['batch']:,}",
                       cpu=E(s["cpu"]), risks=E(risks), history=history, excluded=excluded, count=len(self.data["excluded"]),
                       batch=s["batch"], repo=REPO, leads=self.leads(), moved=self.moved(), volume=volume, revision=s["revision"][:12],
-                      kit=len(kit_names()), origin=ORIGIN)
+                      kit=len(kit_names()), origin=ORIGIN, run=s["run"])
         body = re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m[1]]), text)
         return self.shell(title="Method · Agentic Language Index",
                           description="How the Agentic Language Index measures and scores languages, what it leaves out, and how to run it yourself.",
@@ -544,10 +607,17 @@ def main():
     if DIST.exists():
         shutil.rmtree(DIST)
     for path in SITE.rglob("*"):
-        if path.is_file() and path.name not in ("method.html", "submit.html", "README.md"):
+        if path.is_file() and path.name not in ("method.html", "submit.html", "development.html", "README.md"):
             write(DIST / path.relative_to(SITE), path.read_bytes())
     b = Builder(data)
     write(DIST / "index.html", b.home())
+    write(DIST / "development/index.html", b.development())
+    from evaluation.matched.development import bundle
+    bundle.pack(DIST / "development/runner.zip")
+    write(DIST / "data/development/index.json", compact(data["development"]))
+    for name, suffix in (("development", "json.gz"), ("builds", "json")):
+        source = Path("data") / name / f'{data["summary"]["edition"]}.{suffix}'
+        write(DIST / source, source.read_bytes())
     write(DIST / "compare/index.html", b.compare())
     write(DIST / "programs/index.html", b.programs())
     write(DIST / "method/index.html", b.method())
@@ -580,6 +650,9 @@ def main():
     for task, codes in by_task.items():
         write(DIST / f"data/program/{task}.json", compact(codes))
     runs = publish.RUNS
+    for folder in ("startup", "checks"):
+        path = Path("data") / folder / data["summary"]["run"]
+        write(DIST / path, path.read_bytes())
     for h in data["summary"]["history"]:
         write(DIST / "data/runs" / h["file"], (runs / h["file"]).read_bytes())
     pages_made = sum(1 for _ in DIST.rglob("index.html"))

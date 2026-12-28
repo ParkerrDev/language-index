@@ -38,12 +38,12 @@ from . import step
 NAME = "Hot"
 KEY = "hot"
 NOTE = "Bytecode VM with a JIT. Reads its inputs from MATCHED_ARGS, because hot run passes no arguments and has no stdin reader."
-VERSION = "3.0.29"
+VERSION = "3.0.33"
 SOURCE = "https://github.com/hot-dev/hot"
-REVISION = "3f5ecc724fcabe0c8e56df85f03bdc77b7d115a8"
+REVISION = "5fdee4b6093c6b709a426db3d80dcb4d35201ccd"
 LICENSE = "Apache-2.0"
 TOOL = "hot"
-DIGEST = "83ddb42d0d1f6b79226a8571b7ba1627ab7ff78ba76e26e5b2250662530ce68e"
+DIGEST = "f019a015d645fd532c4d17268886dc25dd02fb8f6dd3a527aad4c1d58b1bb1ab"
 ARTIFACT = "suite.hot"
 LAUNCH = ["{tools}/hot", "run", "suite.hot"]
 RUN_ENV = {}

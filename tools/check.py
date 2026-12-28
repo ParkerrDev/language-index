@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -27,6 +28,26 @@ def main():
     need(sorted(l["r"] for l in langs)[0] == 1, "ranks start at one")
     base = next(l for l in langs if l["n"] == "C")
     need(base["x"] == [50.0] * 4, "C is the baseline at 50")
+    if summary["edition"] >= 17:
+        dev = (DIST / "development/index.html").read_text()
+        inline = json.loads(re.search(r'<script id="data" type="application/json">(.+?)</script>', dev)[1])
+        study = inline["development"]
+        need(study == json.loads((DIST / "data/development/index.json").read_text()), "published components")
+        with zipfile.ZipFile(DIST / "development/runner.zip") as runner:
+            manifest = json.loads(runner.read("manifest.json"))
+            need(set(runner.namelist()) == set(manifest) | {"manifest.json"}, "incomplete runner manifest")
+            for path, value in manifest.items():
+                need(hashlib.sha256(runner.read(path)).hexdigest() == value, "runner mismatch " + path)
+        need(inline["langs"] == langs, "development and CLI versions differ")
+        need(all(l["build"] is None or len(l["build"]) == 3 for l in langs), "build resources")
+        need(base["build"] and min(base["build"]) > 0, "missing C compiler measurement")
+        need(all(l["estimatedPass"] and l["estimatedPass"][0] > 0 and
+                 l["estimatedPass"][1] == l["estimatedPass"][0] + (l["build"] or [0])[0]
+                 for l in langs), "build and test estimate")
+        need(set(study["counts"]) <= {l["n"] for l in langs}, "unlinked application port")
+        need(sum(study["weights"].values()) == 100, "development weights")
+        need(all(("score" in r) == (r["devices"] == len(study["labels"]))
+                 for r in study["aggregate"].values()), "incomplete machine average")
     ids = [p["id"] for p in programs]
     need(all(p["title"] and p["does"] for p in programs), "every program has a title and a description")
     for lang in langs:

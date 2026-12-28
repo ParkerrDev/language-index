@@ -27,6 +27,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 import zipfile
@@ -232,10 +233,14 @@ def renamed(version, old, new):
 
 def survey(names=None):
     def safe(name):
-        try:
-            return look(name)
-        except Exception as error:
-            return dict(name=name, state="error", old="", new="", rev=None, tag=None, why=f"{type(error).__name__}: {error}")
+        for delay in (0, 2, 8):
+            time.sleep(delay)
+            try:
+                return look(name)
+            except Exception as error:
+                if delay < 8 and isinstance(error, (OSError, subprocess.SubprocessError)):
+                    continue
+                return dict(name=name, state="error", old="", new="", rev=None, tag=None, why=f"{type(error).__name__}: {error}")
 
     with ThreadPoolExecutor(12) as pool:
         return list(pool.map(safe, names or RULES))
@@ -247,6 +252,17 @@ def survey(names=None):
 def layered(path, target):
     """Mount path at target with a writable layer on top that disappears with the sandbox."""
     return ["--overlay-src", path, "--tmp-overlay", target] if path.is_dir() else []
+
+
+def go_module_cache():
+    """Find the local module cache before the sandbox replaces HOME and GOPATH."""
+    if shutil.which("go"):
+        env = {**os.environ, "GOTOOLCHAIN": "local", "GOPROXY": "off"}
+        command = subprocess.run(["go", "env", "GOMODCACHE"], capture_output=True, text=True, env=env)
+        value = Path(command.stdout.strip())
+        if command.returncode == 0 and value.is_absolute() and (value / "cache/download").is_dir():
+            return value
+    return HOME / "go/pkg/mod"
 
 
 def sandbox(work, writable=(), offline=False, scratch=False):
@@ -279,7 +295,7 @@ def sandbox(work, writable=(), offline=False, scratch=False):
         args += layered(tools, tools)
         args += layered(HOME / ".cargo/registry", work / "home/cargo/registry")
         args += layered(HOME / ".nuget/packages", work / "home/.nuget/packages")
-        args += layered(HOME / "go/pkg/mod", work / "home/go/pkg/mod")
+        args += layered(go_module_cache(), work / "home/go/pkg/mod")
     for key, value in env.items():
         args += ["--setenv", key, value]
     return [str(a) for a in args]

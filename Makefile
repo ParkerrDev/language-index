@@ -1,7 +1,7 @@
 PYTHON ?= python3
 export INDEX_ORIGIN ?= https://language-index.parkerhunt.me
 
-.PHONY: site check serve deploy new try updates edition publish status schedule
+.PHONY: site check serve deploy new try updates edition development publish status schedule
 
 # Rebuild dist/ from the trial archives in data/.
 site:
@@ -9,6 +9,7 @@ site:
 
 # Validate every archive, replay the scores, rebuild and check the site.
 check:
+	$(PYTHON) -B -m unittest evaluation.matched.development.test_study
 	$(PYTHON) -B -m evaluation.matched.publish
 	$(PYTHON) -B tools/build.py
 	$(PYTHON) -B tools/check.py
@@ -32,9 +33,13 @@ try:
 updates:
 	$(PYTHON) -B tools/cycle.py updates
 
-# Install the newer releases, then build, time, score and check a new edition. About two and a half hours.
+# Install the newer releases, then build, time, score and check a new edition.
 edition:
 	$(PYTHON) -B tools/cycle.py run
+
+# Check additional devices, preserving all published measurements.
+development:
+	$(PYTHON) -B tools/cycle.py refresh
 
 # Put the edition that make edition prepared on GitHub and both sites.
 publish:

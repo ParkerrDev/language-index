@@ -19,12 +19,12 @@ from . import step
 NAME = "Modula-9"
 KEY = "modula9"
 NOTE = "Compiles to C11 at -O2 with LTO. Overflow traps and every index is checked, with no switch for either."
-VERSION = "0.32.0"
+VERSION = "0.33.1"
 SOURCE = "https://github.com/atverm/m9c"
-REVISION = "f6728d78e4d0f91b9284843c5387840286010fed"
+REVISION = "3642a74f5ee0de9345d4d9800ddf3ffb706358d8"
 LICENSE = "GPL-3.0-or-later WITH Classpath-exception-2.0"
 TOOL = "out/m9c"
-DIGEST = "2e81a00827e71d3ded33bde2226bf230dc50d8fb4b76de9988449821d64ddcad"
+DIGEST = "9aa9e25e1de3ef8c9a0cb5b163a8c713f19dea704d643dd284bb4b6a20c3a4ed"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

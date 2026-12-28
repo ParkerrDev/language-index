@@ -1,0 +1,57 @@
+fn smooth(x, y) = if 0 <= x <= 255 && 0 <= y <= 255 { (3 * x + y) / 4 } else { 0 }
+
+task {
+  buf data[4194305];
+  buf out[32];
+  words counts[256];
+
+  proc main() {
+    var n = 0;
+    var more = 1;
+    while n < len(data) && more == 1 {
+      let size = read(0, data, n, len(data) - n);
+      if size == 0 { more = 0; }
+      n += size;
+    }
+    if n == 0 || n == len(data) { return 1; }
+    let mode = data[0];
+    if mode != 115 && mode != 97 && mode != 101 && mode != 100 { return 1; }
+    var total = 0;
+    var prior = 0;
+    var digits = 0;
+    var i = 1;
+    while i < n {
+      var x = data[i];
+      if mode == 115 {
+        if x >= 65 && x <= 90 { x += 32; }
+        prior = prior % 16777216 * 256 + x;
+        if prior == 1953655151 { total += 1; }
+      }
+      if mode == 97 {
+        prior = smooth(x, prior);
+        total += prior;
+      }
+      if mode == 101 {
+        total += counts[x];
+        counts[x] = counts[x] + 1;
+      }
+      if mode == 100 {
+        if x == 10 && digits > 0 {
+          total += prior;
+          prior = 0;
+          digits = 0;
+        } else {
+          if x < 48 || x > 57 || digits >= 5 { return 1; }
+          prior = prior * 10 + x - 48;
+          digits += 1;
+        }
+      }
+      i += 1;
+    }
+    if digits != 0 { return 1; }
+    let width = putnum(out, 0, total);
+    out[width] = 10;
+    write(1, out, 0, width + 1);
+    return 0;
+  }
+}

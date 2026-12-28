@@ -1,5 +1,6 @@
 """Compute the published study from the trial archives in data/."""
 
+import gzip
 import json
 from pathlib import Path
 
@@ -15,6 +16,20 @@ DATA = Path("data")
 RUNS = DATA / "runs"
 COMPANIONS = (("startup", startup), ("correctness", correctness), ("volume", volume))
 FOLDERS = {"startup": DATA / "startup", "correctness": DATA / "checks", "volume": DATA / "volume"}
+
+
+def estimated_pass(tasks, builds):
+    """One clean build plus one sequential launch per program, in milliseconds."""
+    require(tasks.keys() == TASKS.keys(), "missing program in build and test estimate")
+    estimates = {}
+    for name, build in builds.items():
+        tests = [row[name][0] for row in tasks.values()]
+        if any(t is None for t in tests):
+            estimates[name] = None
+            continue
+        elapsed = sum(tests)
+        estimates[name] = [elapsed, elapsed + (build[0] if build else 0)]
+    return estimates
 
 
 def study():
@@ -44,8 +59,22 @@ def study():
     payload["ranks"] = score.positions(payload["index"]["overall"])
     payload["elapsedRanks"] = positions(payload["overall"])
     payload["robustness"] = robustness.ranks(data["rows"], table["tasks"])
+    if EDITION >= 17:
+        from .development import archive, results
+        previous = next(k for k, v in history.items() if v["edition"] == EDITION - 1)
+        former = json.loads(gzip.decompress((RUNS / previous).read_bytes()))["entries"]
+        payload["versionChanges"] = sorted(n for n, v in payload["versions"].items()
+                                           if former.get(n, {}).get("version") != v)
+        raw = json.loads((DATA / "builds" / f"{EDITION}.json").read_text())
+        payload["builds"] = results.builds(raw, data)
+        payload["estimatedPass"] = estimated_pass(table["tasks"], payload["builds"])
+        path = DATA / "development" / f"{EDITION}.json.gz"
+        require(path.is_file(), "missing development trials")
+        payload["development"] = archive.load(path, EDITION)
     for key, module in COMPANIONS:
         path = FOLDERS[key] / name
+        if EDITION >= 17 and key in ("correctness", "startup"):
+            require(path.is_file(), "missing companion archive " + key)
         payload[key] = (
             module.validate(path.read_bytes(), data, history[name]["sha256"])
             if path.is_file()

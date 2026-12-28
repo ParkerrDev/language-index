@@ -1,0 +1,56 @@
+namespace suite
+
+fn smooth(x: i64, y: i64) -> i64 {
+    (3 * x + y) / 4
+}
+
+fn process(data: [u8]) -> i64 {
+    if data.len() == 0 || data.len() > 4194304 { return -1 }
+    let mode: u8 = data[0]
+    if mode != 115 && mode != 97 && mode != 101 && mode != 100 { return -1 }
+    let total: i64 = 0
+    let digits: i64 = 0
+    let prior: i64 = 0
+    let counts: [i64; 256] = [0; 256]
+    for i in 1..data.len() {
+        let x: i64 = data[i].to_i64()
+        if mode == 115 {
+            if x >= 65 && x <= 90 { x += 32 }
+            prior = prior % 16777216 * 256 + x
+            if prior == 1953655151 { total += 1 }
+        } else if mode == 97 {
+            prior = smooth(x, prior)
+            total += prior
+        } else if mode == 101 {
+            total += counts[x.to_u64()]
+            counts[x.to_u64()] += 1
+        } else if x == 10 && digits > 0 {
+            total += prior
+            prior = 0
+            digits = 0
+        } else if x >= 48 && x <= 57 && digits < 5 {
+            prior = prior * 10 + x - 48
+            digits += 1
+        } else { return -1 }
+    }
+    if digits > 0 { return -1 }
+    total
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let data = std.bytes.Bytes.new()
+        let out = std.bytes.Bytes.new()
+        try {
+            while std.sys.Stdio.read_in(mut data)? > 0 {}
+            let value = process(data.view_of())
+            if value < 0 { return 1 }
+            out.push_i64(value)
+            out.push_byte('\n')
+            std.sys.Stdio.write_out(out.view_of())?
+            0
+        } catch {
+            std.sys.IoError { .. } => 1,
+        }
+    }
+}

@@ -127,7 +127,7 @@ def standings(data):
             f"<td><strong>{points}</strong></td><td>{ms:.3f} ms</td></tr>"
         )
     return (
-        '<div id="matched-overall"><table id="home-scores" aria-label="Overall leaderboard">'
+        '<div id="matched-overall"><table id="home-scores" aria-label="CLI leaderboard">'
         '<thead><tr><th scope="col">#</th><th scope="col">Implementation</th>'
         '<th scope="col">Index</th><th scope="col">Elapsed</th></tr></thead>'
         "<tbody>" + "".join(rows) + "</tbody></table>"
@@ -158,15 +158,17 @@ def headline(path, page, data):
     if path.name == "leaderboard.html":
         label = datetime.fromisoformat(date).strftime("%b %d, %Y %H:%M")
         heading = (
-            '<h1 id="matched-title">Overall leaderboard</h1>'
+            '<h1 id="matched-title">Command-line leaderboard</h1>'
             f"<p>{tasks} programs. {count} implementations. <span>Edition {latest['edition']} · "
             f'<time datetime="{date}">{label}</time> UTC · Metal {latest["revision"][:8]}</span></p>'
         )
         if note := batch_note(data, local=True):
             heading += f'<p>{note}</p>'
         heading += skipped(data.get("excluded", []))
-        heading += ('<p>The index now has its own site, with every program and its code: '
-                    '<a href="https://language-index.parkerhunt.me/">Agentic Language Index</a>.</p>')
+        heading += ('<p>These CLI scores cover one Linux machine. '
+                    '<a href="https://language-index.parkerhunt.me/development/">Compare edit times, '
+                    'build resources, application speed and verification by device</a> '
+                    'on the <a href="https://language-index.parkerhunt.me/">Agentic Language Index</a>.</p>')
         return replace_between(
             page, "<!-- matched:begin -->", "<!-- matched:end -->", heading
         )
@@ -180,7 +182,8 @@ def headline(path, page, data):
         "<p>Each implementation runs the same algorithms on the same inputs. "
         'Time, peak memory and source tokens count equally. C sets the baseline at 50 points.</p>'
         '<div class="bench-links"><a href="https://language-index.parkerhunt.me/">Agentic Language Index site</a>'
-        '<a href="leaderboard.html#matched">Overall leaderboard</a>'
+        '<a href="https://language-index.parkerhunt.me/development/">Development benchmarks</a>'
+        '<a href="leaderboard.html#matched">CLI leaderboard</a>'
         '<a href="leaderboard.html#pareto">Pareto frontier</a><a href="leaderboard.html#compare">Head to head</a>'
         '<a href="leaderboard.html#run">Run locally</a></div>'
         f'<p class="small caption"><time datetime="{date}">{when}</time> UTC · Metal {latest["revision"][:8]} · One Linux machine</p>'

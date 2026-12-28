@@ -55,12 +55,12 @@ from . import step
 NAME = "LLMLang"
 KEY = "llmlang"
 NOTE = "Native build at O3 through LLVM for the default x86-64-v3 CPU. Reads its inputs on stdin."
-VERSION = "2.0.3"
+VERSION = "2.0.8"
 SOURCE = "https://github.com/paulprogrammer/llmlang"
-REVISION = "edec65a82833c92502cbeeb0447303b7ddc7d378"
+REVISION = "a4074ccc0a6a67089c3d60b7373499ae6ab46a96"
 LICENSE = "GPL-3.0 WITH AdditionRef-llmlang-runtime-exception"
 TOOL = "llmlang"
-DIGEST = "0c96a258d3443eece43cfd4114a61095fca2c7a250a4071ce9872ae63f72f541"
+DIGEST = "b6b7626620511b5e97ac6dba7ed6885ee8bc75fea82e4bfc284d9a3732da7f6a"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

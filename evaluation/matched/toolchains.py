@@ -6,6 +6,8 @@ import shlex
 import shutil
 import subprocess
 
+from . import build_cost
+
 from . import build as original
 from . import catalogue, fire, functional_build, koru, omega
 from .build import sha
@@ -143,7 +145,7 @@ def metal(root):
     for path, text in files("Metal").items():
         (d / path).write_text(text)
     compiler = Path("metal").resolve()
-    subprocess.run([str(compiler), *info["build"].split()[1:]], cwd=d, check=True, timeout=300)
+    build_cost.invoke([str(compiler), *info["build"].split()[1:]], cwd=d, check=True, timeout=300)
     info["version"] = "sha256:" + sha(compiler.read_bytes())
     info["artifact"] = info["tool"] = sha((d / "suite").read_bytes())
     return info, [str(d / "suite")]
@@ -188,7 +190,7 @@ def build(root, lang, edition=None):
     command = info["build"]
     if command:
         for step in command.split(" && "):
-            subprocess.run(shlex.split(step), cwd=d, check=True, timeout=300)
+            build_cost.invoke(shlex.split(step), cwd=d, check=True, timeout=300)
     version = VERSIONS.get(ext, (command or info["run"]).split()[0] + " --version")
     info["version"] = (
         subprocess.check_output(

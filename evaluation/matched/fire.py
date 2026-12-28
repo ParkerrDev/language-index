@@ -8,14 +8,16 @@ import os
 from pathlib import Path
 import subprocess
 
+from . import build_cost
+
 from .cases import NUMERIC, TASKS
 from .emit import body
 from .functional import indent, live, writes
 
-VERSION = "0.0.3.13"
+VERSION = "0.0.3.15"
 COMMIT = "8754f218b77ac4706177c506d9daa462ad2e96ff"
-COMPILER = "de81f035a1f98e69b265f44bc51a3bb28fff957739b430d2edde81c7f9d6ec1e"
-LINKER = "179ffac94aeb4db76bf9efd93e0ba428e5cb314db66018345402b56c2fa98886"
+COMPILER = "b9aeb7e151aa066e93729cc82c50ba377e4bc00571c2639262f5887ac665d7cf"
+LINKER = "b84f93f464aa0608bb125736443a15ecc2a9935ef727ce933cf04757740f688f"
 OPS = {
     ast.Add: "+",
     ast.Sub: "-",
@@ -334,11 +336,11 @@ def build(folder):
         if sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"expected {path.name} from Fire {VERSION}")
     code = (folder / "Suite.fire").read_bytes()
-    unit = subprocess.run(
+    unit = build_cost.invoke(
         [compiler, "--system"], input=code, stdout=subprocess.PIPE, check=True, timeout=60
     )
     (folder / "suite.o").write_bytes(unit.stdout)
-    subprocess.run(
+    build_cost.invoke(
         ["sh", linker, "program", "suite.o", "suite"],
         cwd=folder,
         env={**os.environ, "FIRE_PROFILE": "release"},

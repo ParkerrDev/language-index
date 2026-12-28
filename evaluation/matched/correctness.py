@@ -19,23 +19,34 @@ from .toolchains import channel
 SEED = "audit-v1/"
 
 
-def examples(task):
+def audit_seed(batch, archive):
+    if archive and batch["protocol"].get("edition", 1) >= 17:
+        return f"audit-v2/{archive}/"
+    return SEED
+
+
+def examples(task, salt=SEED):
     source = frame.field if task in frame.field.TASKS else frame
     old = {s for s, _ in frame.cases(task)}
     # Give just the frozen generator a different seed. Keep the official frame intact.
-    alternate = SimpleNamespace(Random=lambda seed: random.Random(SEED + seed))
-    with patch.object(source, "random", alternate):
-        inputs = list(dict.fromkeys(s for s in source.inputs(task) if s not in old))
+    inputs = []
+    for prefix in dict.fromkeys((SEED, salt)):
+        alternate = SimpleNamespace(Random=lambda seed: random.Random(prefix + seed))
+        with patch.object(source, "random", alternate):
+            for s in source.inputs(task):
+                if s not in old:
+                    inputs.append(s)
+                    old.add(s)
     if not inputs:
         raise ValueError(f"No additional cases for {task}")
     oracle = source.answer if source is frame.field else source.reference
     return inputs, "".join(f"{oracle(task, s)}\n" for s in inputs).encode()
 
 
-def run(root, tools, archive=None):
-    report = dict(seed=SEED, archive=archive, checks={})
+def run(root, tools, archive=None, salt=SEED):
+    report = dict(seed=salt, archive=archive, checks={})
     for i, task in enumerate(frame.TASKS):
-        inputs, expected = examples(task)
+        inputs, expected = examples(task, salt)
         results = {}
         for name, (_, cmd) in tools.items():
             argv, options = channel(name, [str(i), *inputs])
@@ -57,13 +68,13 @@ def validate(raw, batch, archive):
     data = json.loads(gzip.decompress(raw))
     checks = data["checks"]
     finish = datetime.fromisoformat(data["finished"])
-    if (data["archive"] != archive or data["seed"] != SEED
+    if (data["archive"] != archive or data["seed"] != audit_seed(batch, archive)
             or set(checks) != set(frame.TASKS) or finish.tzinfo != timezone.utc
             or finish < datetime.fromisoformat(batch["finished"] if archive else batch["started"])):
         raise ValueError("Additional checks do not match the study")
     count = 0
     for task, row in checks.items():
-        inputs, expected = examples(task)
+        inputs, expected = examples(task, data["seed"])
         if row["inputs"] != inputs or row["results"] != dict.fromkeys(batch["entries"], sha(expected)):
             raise ValueError(f"Incomplete or mismatched additional checks for {task}")
         count += len(inputs)
@@ -79,7 +90,7 @@ if __name__ == "__main__":
     batch = json.loads(gzip.decompress(raw))
     os.environ.update(ENV)
     tools = existing(root, batch["entries"])
-    report = run(root, tools, sha(raw))
+    report = run(root, tools, sha(raw), audit_seed(batch, sha(raw)))
     result = gzip.compress(json.dumps(report, separators=(",", ":")).encode(), mtime=0)
     print(validate(result, batch, sha(raw)))
     with (root / "correctness.json.gz").open("xb") as f:

@@ -16,11 +16,13 @@ the harness is developed there and copied here.
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+import gzip
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -129,8 +131,87 @@ def build():
     python("build", "edition", "build", folder() / "run/built")
 
 
+def prove(work):
+    """Replay both controls when the verification tools are available."""
+    out = work / "proofs.json"
+    if out.exists():
+        return
+    cbmc = ENV.get("CBMC") or shutil.which("cbmc", path=ENV["PATH"])
+    if not cbmc:
+        installed = list(Path.home().glob(".kani/kani-*/bin/cbmc"))
+        if len(installed) == 1:
+            cbmc = str(installed[0])
+    if not cbmc or not shutil.which("kani", path=ENV["PATH"]):
+        print("Proof tools unavailable. Leaving the optional evidence unmeasured.", flush=True)
+        return
+    text = sh("development-proof", "env", f"CBMC={cbmc}", PYTHON, "-B", "-m",
+              "evaluation.matched.development.proof")
+    temp = out.with_suffix(".partial")
+    temp.write_text(json.dumps(json.loads(text)))
+    temp.replace(out)
+
+
+def development():
+    """Collect native feedback costs separately. Never synthesize a missing host."""
+    work = folder() / "development"
+    work.mkdir(exist_ok=True)
+    seed = work / "seed"
+    if not seed.exists():
+        seed.write_text(str(secrets.randbits(32)))
+    prove(work)
+    host = work / "workstation.json"
+    if not host.exists():
+        python("development", "development.boxed", work, seed.read_text().strip())
+    args = ["--edition", str(edition()), "--workstation", host]
+    for part in ("mac", "server", "proofs"):
+        path = work / f"{part}.json"
+        if path.exists():
+            args.extend(["--" + part, path])
+    python("development-check", "development.archive", *args, work / "results.json.gz")
+
+
+def addition(old, new):
+    """Keep published samples and scripts intact when another device comes online."""
+    before, after = (json.loads(gzip.decompress(path.read_bytes())) for path in (old, new))
+    prior, hosts = before.pop("hosts"), after.pop("hosts")
+    if before != after or any(hosts.get(k) != v for k, v in prior.items()):
+        raise SystemExit("an existing result or the study protocol changed")
+    return hosts.keys() - prior.keys()
+
+
+def refresh():
+    """Include late host measurements without re-running the CLI series."""
+    if not (folder() / "prepare.done").exists():
+        raise SystemExit("prepare an edition with make edition first")
+    if edition() == measured():
+        work = folder() / "development"
+        if not (work / "workstation.json").is_file():
+            raise SystemExit("the original workstation record is required")
+        target = INDEX / f"data/development/{edition()}.json.gz"
+        development()
+        extra = work / "results.json.gz"
+        if not addition(target, extra):
+            print("no new devices")
+            return
+        original = target.read_bytes()
+        try:
+            shutil.copyfile(extra, target)
+            sh("index-check", "make", "check", f"PYTHON={PYTHON}", cwd=INDEX)
+        except BaseException:
+            target.write_bytes(original)
+            raise
+        print("New devices checked. Review the change before publishing the index.")
+        return
+    development()
+    (folder() / "development.done").touch()
+    if (folder() / "mirror.done").exists():
+        (folder() / "mirror.done").unlink()
+        mirror()
+        (folder() / "mirror.done").touch()
+
+
 def collect():
-    """In a systemd unit of its own, on CPUs nothing else here uses."""
+    """Pin the collector to the configured CPUs in a separate systemd unit."""
     cpu = CPUS.split(",")[-1]
     sh("collect", "systemd-run", "--user", "--quiet", "--wait", "--pipe", "--collect", "--unit=language-index-collect",
        f"--property=CPUAffinity={CPUS}", "--nice=19", f"--working-directory={METAL}",
@@ -158,6 +239,7 @@ def verify():
     contracts = Path(ENV["METAL_CONTRACT"])
     together([
         ("tests", PYTHON, "-B", "-m", "unittest", "evaluation.matched.test_report"),
+        ("development-tests", PYTHON, "-B", "-m", "unittest", "evaluation.matched.development.test_study"),
         ("replay", PYTHON, "-B", "-m", "evaluation.matched.replay"),
         ("lock", "sha256sum", "-c", "--quiet", "packaging/kern.lock"),
         ("lockfile", "sha256sum", "-c", "--quiet", "packaging/kern.lock.sha256"),
@@ -187,6 +269,12 @@ def mirror():
     for source, target in (("runs", "runs"), ("startup", "startup"), ("checks", "checks")):
         for file in (METAL / f"docs/matched-{source}").glob("*.json.gz"):
             shutil.copy2(file, INDEX / "data" / target)
+    costs = INDEX / "data/builds"
+    costs.mkdir(exist_ok=True)
+    shutil.copyfile(folder() / "run/builds.json", costs / f"{edition()}.json")
+    trials = INDEX / "data/development"
+    trials.mkdir(exist_ok=True)
+    shutil.copyfile(folder() / "development/results.json.gz", trials / f"{edition()}.json.gz")
     readme = INDEX / "README.md"
     size = output(PYTHON, "-B", "-c", "from evaluation.matched.run import LANGS; print(len(LANGS))")
     readme.write_text(re.sub(r"^\d+ programming languages", f"{size} programming languages", readme.read_text(), flags=re.M))
@@ -195,7 +283,7 @@ def mirror():
     sh("index-check", "make", "check", f"PYTHON={PYTHON}", cwd=INDEX)
 
 
-STEPS = (install, prepare, build, collect, score, verify, mirror)
+STEPS = (install, prepare, development, build, collect, score, verify, mirror)
 
 
 # Publishing ----------------------------------------------------------------
@@ -344,7 +432,7 @@ def schedule():
     print("Stop it with: systemctl --user disable --now language-index.timer")
 
 
-COMMANDS = {f.__name__: f for f in (updates, run, publish, status, schedule)}
+COMMANDS = {f.__name__: f for f in (updates, run, publish, status, schedule, refresh)}
 
 if __name__ == "__main__":
     if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:

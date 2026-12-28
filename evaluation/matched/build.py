@@ -5,6 +5,8 @@ import hashlib
 import shutil
 import subprocess
 
+from . import build_cost
+
 from .emit import HERE, LANGS, source
 
 BUILD = dict(
@@ -85,7 +87,7 @@ def build(root, lang):
             args = step.split()
             if ext == "kn":
                 args[0] = str(Path("metal").resolve())
-            subprocess.run(args, cwd=d, check=True, timeout=300)
+            build_cost.invoke(args, cwd=d, check=True, timeout=300)
     if ext == "kn":
         info["version"] = "sha256:" + sha(Path("metal").read_bytes())
     else:

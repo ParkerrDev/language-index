@@ -2,14 +2,20 @@
 
 # Agentic Language Index
 
-103 programming languages, ranked for coding agents on the same 96 programs.
+103 programming languages in the CLI study, with a separate development leaderboard.
 
 **[language-index.parkerhunt.me](https://language-index.parkerhunt.me/)**
 
-Every language runs the same small programs on one reserved core. Each gets a
-score for what an agent pays for (run time, memory and tokens of code),
-measured against C, which sits at 50. It does not rank what people like to write.
-Every answer is checked, and every program, input and timing is published.
+The [development leaderboard](https://language-index.parkerhunt.me/development/)
+compares the time to a checked answer after an edit, concurrent builds, CPU
+time, memory, larger application workloads and evidence from compiler checks.
+Each device gets its own results. A combined score requires all three.
+See the [protocol and replay commands](evaluation/matched/development/README.md).
+
+The historical CLI ranking uses one Linux core, 96 small programs and three
+equal costs, time, peak memory and source tokens. C scores 50. The builds
+table shows a separate release measurement for every toolchain with a build
+step. Neither study measures real agent success rates.
 
 On the site you can:
 
@@ -75,10 +81,22 @@ make publish   # put the result on GitHub and the site
 make schedule  # run make edition every Sunday at 03:00
 ```
 
-`make edition` takes about two and a half hours and continues where it stopped.
+`make edition` takes several hours and continues where it stopped.
 New compilers are installed and built in a sandbox without the home folder. A
 release that fails any of the 18,580 answers is held back, with the reason in
 [upstream.json](evaluation/matched/upstream.json).
+
+The development step draws one seed under the edition's state directory in
+`~/.local/state/language-index/edition-N/development/`. To add another host
+use the same seed, save the native output as `server.json` or `mac.json` in
+that directory, and run `make development`. If the current edition is
+already published, this accepts additional devices only. Existing trials,
+programs, weights and proofs stay fixed. It checks the new results locally
+and leaves publication to a separate step. Optional
+`proofs.json` records successful positive and negative controls. The runner
+creates it when Kani and CBMC are available. Set `CBMC` to choose a
+particular executable. The release check validates the native results
+before accepting them.
 
 ## Layout
 

@@ -13,6 +13,7 @@ reach it. The two directories next to ROOT, entries.json and harness, belong to 
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from datetime import datetime, timezone
 import gzip
 import json
 import os
@@ -23,7 +24,7 @@ import subprocess
 import sys
 import traceback
 
-from . import fire, functional_build, koru, omega, ports, run, startup, toolchains, upstream
+from . import build_cost, fire, functional_build, koru, omega, ports, run, startup, toolchains, upstream
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -148,35 +149,54 @@ def notes():
     print(len(rows) - 2, "updated entries")
 
 
-def one(root, name):
+def one(root, name, meter):
     os.environ.update(run.ENV)
     shutil.rmtree(root / run.LANGS[name], ignore_errors=True)
     try:
-        return name, toolchains.build(root, name, run.EDITION)[0], None
+        started = datetime.now(timezone.utc).isoformat()
+        with build_cost.recording(meter) as steps:
+            info, _ = toolchains.build(root, name, run.EDITION)
+        cost = dict(started=started, artifact=info["artifact"], steps=steps)
+        return name, info, cost, None
     except Exception:
-        return name, None, traceback.format_exc(limit=6)
+        return name, None, None, traceback.format_exc(limit=6)
 
 
 def build(root, jobs):
-    """Build all entries side by side, then check each one and its memory launch."""
+    """Build entries serially by default, then check each one and its memory launch."""
     os.environ.update(run.ENV)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     out = root.parent / "entries.json"
+    costs = root.parent / "builds.json"
+    readings = dict(edition=run.EDITION, revision=revision, jobs=jobs, entries={})
     entries, failed = {}, {}
-    if out.exists():
-        entries = json.loads(out.read_text())[1]
-    todo = [n for n in run.LANGS if n not in entries or not (root / run.LANGS[n]).exists()]
+    if out.exists() and costs.exists():
+        prior, entries = json.loads(out.read_text())
+        readings = json.loads(costs.read_text())
+        if prior != revision or readings["revision"] != revision or readings["jobs"] != jobs:
+            raise ValueError("cannot mix build revisions or job counts")
+    todo = [n for n in run.LANGS if n not in entries or n not in readings["entries"]
+            or not (root / run.LANGS[n]).exists()]
     root.mkdir(exist_ok=True)
+    meter = root / "build-meter"
+    subprocess.run(["gcc", "-O2", run.TIMER, "-o", meter], check=True)
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        for job in as_completed([pool.submit(one, root, n) for n in todo]):
-            name, info, error = job.result()
+        for job in as_completed([pool.submit(one, root, n, meter) for n in todo]):
+            name, info, cost, error = job.result()
             if error:
+                entries.pop(name, None)
+                readings["entries"].pop(name, None)
                 failed[name] = error
                 print("FAILED", name, error, flush=True)
             else:
                 entries[name] = info
+                readings["entries"][name] = cost
                 print(name, info["version"], info["artifact"][:12], flush=True)
-            out.write_text(json.dumps([revision, entries]))
+            for path, data in ((costs, readings), (out, [revision, entries])):
+                temp = path.with_suffix(".part")
+                temp.write_text(json.dumps(data))
+                temp.replace(path)
+    meter.unlink()
     if failed or set(entries) != set(run.LANGS):
         raise SystemExit(f"not built: {sorted(set(failed) | set(run.LANGS) ^ set(entries))}")
     out.write_text(json.dumps([revision, entries]))
@@ -221,7 +241,7 @@ def main():
     cli.add_argument("action", choices=("open", "notes", "build", "collect"))
     cli.add_argument("root", nargs="?", type=Path)
     cli.add_argument("cpu", nargs="?", type=int)
-    cli.add_argument("--jobs", type=int, default=8)
+    cli.add_argument("--jobs", type=int, default=1)
     cli.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     opt = cli.parse_args()
     if opt.action in ("open", "notes"):

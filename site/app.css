@@ -320,7 +320,7 @@ p{margin:0}
 .pick-btn small{margin-left:auto;font-weight:400;color:var(--muted);font-size:13px}
 .picker.small .pick-btn{height:34px;font-size:14px;font-weight:500;border-radius:var(--r2);padding:0 10px;gap:8px;min-width:200px}
 .picker .pop{right:0}
-.duel{grid-template-columns:repeat(5,1fr)}
+.duel{grid-template-columns:repeat(3,1fr)}
 .duel .tile .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;font-size:15px;color:var(--muted)}
 .duel .tile .row b{color:var(--ink);font-weight:600;font-size:17px;white-space:nowrap}
 .duel .tile .row.best b{color:var(--win)}
@@ -402,4 +402,50 @@ table.plain .num{text-align:right}
   .fam{grid-template-columns:110px 1fr 40px}
   .reasons li{grid-template-columns:1fr;gap:2px}
   .kv{grid-template-columns:1fr;gap:2px 0}.kv dd{margin-bottom:10px}
+}
+
+/* The application study and release builds share the same cost columns. */
+.workflow .toolbar{justify-content:space-between}
+.study-scroll{overflow:auto;margin-top:10px}
+.study-scroll.builds{max-height:65vh}
+.study-table th{top:0}
+.study-table th:first-child,.study-table td:first-child{padding-left:3px}
+.study-table th:nth-child(2),.study-table td:nth-child(2){position:sticky;left:0;background:var(--bg);z-index:1}
+.study-table th:nth-child(2){z-index:6}
+.study-table tbody tr{cursor:auto}
+.study-table tr:hover td:nth-child(2){background:var(--soft)}
+.study-table .who:hover{text-decoration:underline}
+.study-table .unset{color:var(--muted);font-size:12px}
+.workflow .more{margin:15px 0 0}
+#cli{padding-bottom:0}
+@media(max-width:1100px){
+ .table-wrap{overflow-x:auto}
+ .table-wrap .board th{top:0}
+ .top .bar{height:auto;min-height:56px;padding-block:9px;flex-wrap:wrap;gap:8px 18px}
+ .top .tools{margin-left:auto}
+ .top nav{order:3;width:100%;overflow:auto}
+ :root{--top:103px}
+}
+@media(max-width:900px){
+ :root{--top:0px}
+}
+@media(max-width:720px){
+ .study-table td,.study-table th{padding:9px 8px}
+ .study-table td.rank,.study-table th:first-child{display:none}
+ .workflow .seg button{padding:5px 8px}
+ .workflow .seg{border-radius:var(--r)}
+ .study-table .who{gap:6px}
+ .workflow .panel-head{gap:10px}
+}
+@media(max-width:490px){
+ .top .bar{display:grid;grid-template-columns:1fr auto auto;gap:6px 4px}
+ .top .tools{display:contents}
+ .top .tools .search{grid-column:1/-1;grid-row:2}
+ .top .tools .search input{width:100%;padding:0 10px}
+ .top .tools .pop{width:100%}
+ .top nav{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,auto);text-align:center}
+ .top nav a{padding:5px 2px}
+ .intro,.intro.small{padding:24px 0 4px}
+ .intro .meta,.intro .actions{margin-top:14px}
+ .tiles.duel{grid-template-columns:1fr}
 }

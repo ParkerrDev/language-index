@@ -6,11 +6,13 @@ import os
 from pathlib import Path
 import subprocess
 
-ALIEN = "9787caea5c6caa2ba961c2801056eae0e00c8ac1"
+from . import build_cost
+
+ALIEN = "8ea314a3daba37ab68981c2cdf9ee565349fb7b7"
 GIG = "7050cb561a91caf38fec17a1878c235f5458bf91"
 GIG_VERSION = "0.2.0"
 STAGE0 = "016e7c1101e487838bdee03cb565ed08173307e8bdfd47829afbeaa896efd88d"
-COMPILER = "68ea0dc56ac9cc4cf859fce8bfe72212c33876167f492c277ade1b7f34993877"
+COMPILER = "79df95c47e3a4e627fa24407bfa095baab326452b12c1f739e56bc324a4aa0f5"
 LABEL = f"Alien {ALIEN[:8]} (native O2)"
 GIG_LABEL = f"Gig {GIG_VERSION} ({GIG[:8]})"
 COMPILE = (
@@ -32,13 +34,13 @@ def alien(folder):
     for path, digest in ((vm, STAGE0), (compiler, COMPILER)):
         if sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"expected {path.name} from Alien {ALIEN}")
-    subprocess.run(
+    build_cost.invoke(
         ["cc", "-O2", "-std=c11", "-Wall", "-Wextra", "-o", "stage0", vm, "-lm"],
         cwd=folder,
         check=True,
         timeout=90,
     )
-    subprocess.run(["./stage0", compiler, COMPILE], cwd=folder, check=True, timeout=600)
+    build_cost.invoke(["./stage0", compiler, COMPILE], cwd=folder, check=True, timeout=600)
     elf = bytes.fromhex((folder / "alien.hex").read_text())
     if not elf.startswith(b"\x7fELF"):
         raise ValueError("expected native Alien executable")
@@ -59,7 +61,7 @@ def gig(folder):
         cwd=root,
         check=True,
     )
-    subprocess.run(
+    build_cost.invoke(
         [
             binary,
             "build-exe",

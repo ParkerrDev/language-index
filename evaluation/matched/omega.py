@@ -49,6 +49,8 @@ import os
 from pathlib import Path
 import subprocess
 
+from . import build_cost
+
 from .cases import NUMERIC, TASKS
 from .emit import body
 from .functional import reads, writes
@@ -61,10 +63,10 @@ NEXT_VERSION = "4c2401362"
 NEXT_COMMIT = "4c2401362d56e58aaadd6ec9e7e11595bb326adb"
 NEXT_COMPILER = "8c1be04509e56faf54863b5a6c2f2663c5ad8dfce3b0b91f9682349a877a30f8"
 OMEGA_UPDATE = 9
-SHORT_VERSION = "120c1ba22"
-SHORT_COMMIT = "120c1ba22011fd23d684c86134a2d4084b19cd2b"
-SHORT_COMPILER = "cc47de7a34216324f027cf91e2a12b1f0cda1e9f598622cd82c685b08f7cf819"
-SHORT_RELEASE = "2.0.3"
+SHORT_VERSION = "398929940"
+SHORT_COMMIT = "39892994061e82d1517ead0159bd6892e6dc3866"
+SHORT_COMPILER = "4c1254605bfaa87b101187375e3aa3365e5cc7d5243a711d95f9fe7d447e43d9"
+SHORT_RELEASE = "2.1.0"
 LABEL = f"Omega {SHORT_RELEASE} ({SHORT_VERSION}, native)"
 # Edition 13+ compiles short s, t[257] blocks; pins target the public Omega 1.7.1 release (tag v1.7.1).
 OMEGA_SHORT = 13
@@ -1524,7 +1526,7 @@ def build(folder, edition=None):
         version = VERSION
         label = f"Omega {version} (native, OM-2)"
     code = (folder / "Suite.om").read_bytes()
-    image = subprocess.run(
+    image = build_cost.invoke(
         [compiler], input=code, stdout=subprocess.PIPE, check=True, timeout=120
     )
     (folder / "suite").write_bytes(image.stdout)

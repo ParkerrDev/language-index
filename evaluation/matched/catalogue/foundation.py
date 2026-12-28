@@ -26,12 +26,12 @@ from . import goose, step
 NAME = "Foundation"
 KEY = "foundation"
 NOTE = "Built by foundationc build through LLVM. Overflow, division by zero and a bad index stop the program."
-VERSION = "1.7.3"
-SOURCE = "https://github.com/mirkobrombin/foundation-lang/releases/tag/v1.7.3"
-REVISION = "6eedc6e33a1ab04cdc7c58730e9da9538044a0a5"
+VERSION = "1.7.5"
+SOURCE = "https://github.com/mirkobrombin/foundation-lang/releases/tag/v1.7.5"
+REVISION = "625b87f957bab718304c90d6934b91306dd35416"
 LICENSE = "MIT OR Apache-2.0"
 TOOL = "bin/foundationc"
-DIGEST = "160c6079056b6141e83449996d7b316549bb1565f52b85c95dcc9ba55f6b877d"
+DIGEST = "d356f068146e71a9bc1cbd09c98430f9aff79a6b8630eddb11aec4fdcd94a687"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

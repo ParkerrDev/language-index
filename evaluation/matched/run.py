@@ -34,13 +34,13 @@ BLOCKS = 4
 COPIES = 4
 
 
-EDITION = 16
+EDITION = 17
 # Edition 11 replaces bawk, an AWK interpreter written in Blood, with Blood itself
 # (RETIRED in ports.py). LANGS is the current field; EVERY keeps the retired entries.
 
 
 FROZEN_PATH = Path(__file__).with_name("frozen.json.gz")
-FROZEN_LAST = 15  # Editions up to this one are checked against frozen.json.gz.
+FROZEN_LAST = 16  # Editions up to this one are checked against frozen.json.gz.
 
 
 @cache
@@ -84,7 +84,7 @@ def protocol(edition=EDITION):
         return frozen(edition)["protocol"]
     field = field_for(edition)
     names = (
-        "design.md", "build.py", "emit.py", "cases.py", "programs.py", "run.py",
+        "design.md", "build_cost.py", "build.py", "correctness.py", "emit.py", "cases.py", "programs.py", "run.py",
         "expanded.md", "ports.py", "toolchains.py", "drivers.py", "formatted.kova",
         "functional.py", "functional_build.py", "fire.py", "omega.py", "koru.py", "short.py",
         *(f"edition{n}.md" for n in range(3, edition + 1)),

@@ -40,12 +40,12 @@ from . import step
 NAME = "Aver"
 KEY = "aver"
 NOTE = "Native build through its Rust backend. Loops, branches and returns are lowered to 447 functions, since Aver has none of them."
-VERSION = "0.40.0"
+VERSION = "0.40.1"
 SOURCE = "https://github.com/jasisz/aver"
-REVISION = "fd090ae015c24b61814fe98d2a33ea5558f1e2ce"
+REVISION = "f18300a125149b15e7732e1f08edd32f605fec07"
 LICENSE = "MIT"
 TOOL = "aver"
-DIGEST = "f913e9f2851457be4f4670e882f5bd7d8cbd1431c618b1bdbd6d6b8ece5392ce"
+DIGEST = "8dc52c7ef1b18a1c7584b56216439a4e3c8c99e230814b58c61f5d970e6252d1"
 ARTIFACT = "suite"
 LAUNCH = ["./suite"]
 RUN_ENV = {}

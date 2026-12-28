@@ -118,6 +118,40 @@ class Index(unittest.TestCase):
 
 
 class Design(unittest.TestCase):
+    def test_fresh_audit(self):
+        from . import correctness
+
+        sample = "1" * 64
+        for edition in (16, 17):
+            batch = {"protocol": {"edition": edition}}
+            salt = correctness.audit_seed(batch, sample)
+            self.assertEqual(salt == correctness.SEED, edition == 16)
+        fixed, _ = correctness.examples("partition")
+        fresh, expected = correctness.examples("partition", salt)
+        self.assertLess(set(fixed), set(fresh))
+        self.assertEqual(len(expected.splitlines()), len(set(fresh)))
+        self.assertFalse(set(fresh).intersection(x for x, _ in cases("partition")))
+
+    def test_build_meter(self):
+        import subprocess
+        import sys
+        from . import build_cost, run
+
+        with tempfile.TemporaryDirectory() as tmp:
+            meter = Path(tmp) / "meter"
+            subprocess.run(["cc", run.TIMER, "-o", meter], check=True)
+            with build_cost.recording(meter) as steps:
+                out = build_cost.invoke([sys.executable, "-c",
+                    "import sys; print(input()); print('warning', file=sys.stderr)"],
+                    input=b"test\n", capture_output=True, timeout=10, check=True)
+                self.assertEqual((out.stdout, out.stderr), (b"test\n", b"warning\n"))
+                with self.assertRaises(subprocess.CalledProcessError):
+                    build_cost.invoke(["false"], check=True)
+            self.assertEqual(len(steps), 1)
+            self.assertGreater(steps[0]["wall_ns"], 0)
+            self.assertGreater(steps[0]["rss_kib"], 0)
+            self.assertEqual(build_cost.invoke(["true"]).returncode, 0)
+
     def test_same_version_revision_in_edition_notes(self):
         from unittest.mock import patch
         from . import edition
