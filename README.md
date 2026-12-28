@@ -23,7 +23,8 @@ Each device uses a local C reference. The combined score requires native
 results on Strixy, Jarvis and the Mac and gives each one third. The
 leaderboard shows the scoring version alongside the data edition. Changing
 columns keeps the overall score and rank in view. Select a score to inspect
-its contributions, or choose CLI programs to see the historical measures.
+its contributions. [Classic CLI](https://language-index.parkerhunt.me/?view=cli#chart-panel)
+switches the chart and table to the original ranking by speed, memory and source tokens.
 See the [overall protocol](evaluation/matched/changes/README.md) and
 [application protocol](evaluation/matched/development/README.md).
 

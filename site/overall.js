@@ -30,11 +30,14 @@
     checks: ["Checks and proofs", "Every replay must match the expected output. N/A means unmeasured."],
     shared: ["Shared tests", "These tests account for " + weight(study.common) + "% of the score."],
     devices: ["Compare devices", "Each device uses its own C results as the baseline. Rank follows the selected device."],
-    cli: ["CLI programs", "The CLI index gives speed, peak memory and tokens equal weight. Overall ranks stay fixed."],
+    cli: ["Classic CLI", "Speed, peak memory and source tokens count equally. Startup is separate."],
   };
   const legacy = location.hash === "#board-panel" || location.hash === "#board";
+  const classicPanels = ["#cli", "#frontier-panel", "#versus-panel"];
+  const classicLink = classicPanels.includes(location.hash)
+    || ["index", "speed", "memory", "code", "startup"].includes(query.get("m"));
   let view = Object.hasOwn(views, query.get("view")) ? query.get("view") :
-    legacy || query.has("s") || query.has("q") ? "cli" : "overall";
+    legacy || classicLink || query.has("s") || query.has("q") ? "cli" : "overall";
   let sort = Number(query.get("order")), reverse = query.get("reverse") === "1";
   let visible = [], scopes;
   let expanded = data.langs.find(l => l.s === query.get("detail"))?.n;
@@ -72,7 +75,9 @@
   }
 
   function cliColumns() {
-    const field = (label, i, format, unit) => column(label, r => r.cli?.[i], format, i >= 4, unit);
+    const field = (label, i, format, unit) => ({
+      ...column(label, r => r.cli[i], format, i >= 4, unit), index: i,
+    });
     return [field("CLI index", 0), field("Run time", 4, time, "ms"), field("Peak", 5, memory, "KiB"),
       field("Tokens", 6, fmt.tok), ...(!scope.value ? [field("Startup", 7, time, "ms")] : []),
       field("Speed points", 1), field("Memory points", 2), field("Source points", 3)];
@@ -100,22 +105,6 @@
   }
   function costTokens(name, i) {
     return column(name, r => r.tokens[i], fmt.tok, true);
-  }
-
-  // Keep the chart on overall rank even when the table is sorted by one cost.
-  function leaders(rows) {
-    const box = $("leaders");
-    if (box.dataset.device === device.value) return;
-    box.dataset.device = device.value;
-    $("leaders-title").textContent = "Overall score · " + (study.devices[device.value] || "All devices");
-    const top = rows.slice().sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, 10);
-    box.replaceChildren(...top.map(r => {
-      const title = r.name + " · " + fmtScore(r.score) + " points · " + percent(r.coverage) + " measured";
-      return el("a", { class: "col", href: "languages/" + r.lang.s + "/#overall", title, "aria-label": title,
-        style: "--c:" + (r.lang.c || "var(--neutral)") + ";--h:" + r.score + ";--missing:" + (r.score - r.low) },
-        el("span", { class: "stack" }, el("span", { class: "val", text: r.score.toFixed(1) }), el("span", { class: "fill" })),
-        logo(r.lang), el("span", { class: "name" }, el("span", { text: r.name })));
-    }));
   }
 
   function breakdown(row) {
@@ -176,10 +165,16 @@
     return el("td", { class: "total" }, button);
   }
 
-  function valueCell(row, col) {
+  function valueCell(row, col, baseline) {
     if (col === score) return scoreCell(row);
     const v = col.get(row);
     if (v == null) return el("td", {}, el("span", { class: "unset", text: "N/A", title: "No measurement" }));
+    if (col.index != null) {
+      const width = col.low ? LI.against(v, baseline[col.index]) : v;
+      const color = row.lang.c || "var(--neutral)";
+      return el("td", {}, el("span", { class: col.index === 0 ? "cell lead" : "cell",
+        style: `--w:${width};--c:${color}` }, el("b", { text: col.format(v) }), el("i")));
+    }
     const group = row.groups[col.group];
     const partial = group ? group.coverage < 100 : col.key && row.partial?.includes(col.key);
     const hint = partial ? (group ? percent(group.coverage) + " measured" : "Partial measurement") : null;
@@ -188,14 +183,25 @@
 
   function render(focus = false) {
     const byDevice = view === "devices", cli = view === "cli";
+    $("index-mode").querySelector('[value="' + (cli ? "cli" : "overall") + '"]').checked = true;
+    $("cli").hidden = !cli;
+    $("board-title").textContent = cli ? "CLI leaderboard" : "Overall leaderboard";
+    $("board-version").hidden = cli;
+    $("board-method").href = cli ? "method/#cli" : "method/#overall";
+    table.parentElement.setAttribute("aria-label", cli ? "CLI results" : "Overall results");
+    $("chart-host").hidden = cli;
+    $("chart-device").value = device.value;
+    $("chart-device").querySelector('[value="all"]').disabled = device.querySelector('[value="all"]').disabled;
+    LI.updateChart(device.value, cli);
     device.disabled = cli;
     metric.parentElement.hidden = !byDevice;
-    scope.parentElement.hidden = $("board-select").hidden = !cli;
+    scope.parentElement.hidden = !cli;
+    $("board-select").hidden = !cli && picked.count() === data.langs.length;
     single.parentElement.hidden = !byDevice || Object.keys(study.hosts).length < 2;
     const all = device.value === "all";
     const rows = all ? study.aggregate : study.hosts[device.value];
     table.dataset.view = view;
-    const cols = [score, ...columns()];
+    const cols = cli ? columns() : [score, ...columns()];
     const language = column("Language", r => r.name, String, true);
     if (sort !== -1 && (!Number.isInteger(sort) || !cols[sort])) { sort = 0; reverse = false; }
     const active = sort === -1 ? language : cols[sort], asc = reverse !== active.low;
@@ -208,13 +214,17 @@
     }
     const ordered = data.langs.filter(l => rows[l.n]).map(l => ({ ...rows[l.n], lang: l, name: l.n,
       cli: subset ? subset[l.s] : [...LI.values(l), l.st] }));
-    leaders(ordered);
+    const baseline = cli && ordered.find(r => r.name === "C").cli;
+    if (cli) {
+      ordered.sort((a, b) => b.cli[0] - a.cli[0] || a.lang.r - b.lang.r);
+      ordered.forEach((r, i) => { r.cliRank = subset ? i + 1 : r.lang.r; });
+    }
     ordered.sort((a, b) => {
       const x = active.get(a), y = active.get(b);
       if (active === language) return asc ? x.localeCompare(y) : y.localeCompare(x);
       if (x == null || y == null) return (x == null) - (y == null) || a.rank - b.rank;
-      return (sort === 0 ? (asc ? b.rank - a.rank : a.rank - b.rank) : (asc ? x - y : y - x)) ||
-        a.rank - b.rank || a.name.localeCompare(b.name);
+      return (sort === 0 && !cli ? (asc ? b.rank - a.rank : a.rank - b.rank) : (asc ? x - y : y - x)) ||
+        (cli ? a.cliRank - b.cliRank : a.rank - b.rank) || a.name.localeCompare(b.name);
     });
     const header = (col, i) => el("th", {
       scope: "col", "aria-sort": sort === i ? (asc ? "ascending" : "descending") : null,
@@ -226,22 +236,22 @@
     const headers = [header(language, -1), ...cols.map(header)];
     table.tHead.replaceChildren(el("tr", {}, el("th", { scope: "col", text: "#" }),
       headers));
-    visible = ordered.filter(r => matches(r.lang, search.value) && (!cli || picked.has(r.lang)) &&
+    visible = ordered.filter(r => matches(r.lang, search.value) && picked.has(r.lang) &&
       (single.parentElement.hidden || single.checked || measured(r.name) > 1));
-    if (!visible.some(r => r.name === expanded)) expanded = null;
+    if (cli || !visible.some(r => r.name === expanded)) expanded = null;
     const body = table.tBodies[0];
     body.replaceChildren(...visible.flatMap(r => {
       const version = device.value === "workstation" ? r.lang.v : r.version;
       const name = el("a", { class: "who", href: "languages/" + r.lang.s + "/", title: r.version },
         logo(r.lang), el("span", {}, r.name, version && el("small", { text: version })));
-      const tr = el("tr", {}, el("td", { class: "rank", text: r.rank }), el("td", {}, name), cols.map(c => valueCell(r, c)));
+      const tr = el("tr", {}, el("td", { class: "rank", text: cli ? r.cliRank : r.rank }), el("td", {}, name), cols.map(c => valueCell(r, c, baseline)));
       return expanded === r.name ? [tr, breakdown(r)] : [tr];
     }));
     if (!visible.length) {
       const clear = el("button", { class: "linkish", type: "button", text: "Clear filters", onclick: () => {
         search.value = "";
         if (byDevice) single.checked = true;
-        if (cli) picked.set(() => true);
+        picked.set(() => true);
         reset(true);
         search.focus();
       } });
@@ -277,6 +287,7 @@
 
   function updateAddress() {
     const addr = new URL(location.href);
+    if (view !== "cli" && classicPanels.includes(addr.hash)) addr.hash = "chart-panel";
     addr.searchParams.delete("q");
     for (const [k, v] of [["view", view === "overall" ? "" : view],
       ["metric", view === "devices" && metric.value !== "score" ? metric.value : ""],
@@ -327,10 +338,27 @@
   scope.append(kinds, tasks);
   if ([...scope.options].some(o => o.value === query.get("s"))) scope.value = query.get("s");
   LI.selector($("board-select"));
-  picked.watch(() => { if (view === "cli") reset(true); });
-  selector.addEventListener("change", () => { view = selector.value; selectScope(); });
+  picked.watch(() => reset(true));
+  let lastDevice = device.value, lastView = view === "cli" ? "overall" : view;
+  function changeView(next) {
+    if (view !== "cli" && next === "cli") {
+      lastDevice = device.value;
+      lastView = view;
+    } else if (view === "cli") {
+      device.value = lastDevice;
+    }
+    view = selector.value = next;
+    selectScope();
+  }
+  selector.addEventListener("change", () => changeView(selector.value));
+  $("index-mode").addEventListener("change", e => changeView(e.target.value === "cli" ? "cli" : lastView));
   scope.addEventListener("change", () => selectScope());
   device.addEventListener("change", () => reset());
+  $("chart-device").replaceChildren(...Array.from(device.options, opt => opt.cloneNode(true)));
+  $("chart-device").addEventListener("change", e => {
+    device.value = e.target.value;
+    reset();
+  });
   metric.addEventListener("change", () => reset());
   single.addEventListener("change", () => reset(true));
   search.addEventListener("input", () => reset(true));
@@ -356,6 +384,11 @@
     const name = ["index-v" + study.version, "edition-" + summary.edition, device.value, view];
     if (view === "devices") name.push(metric.value);
     if (view === "cli" && scope.value) name.push(scope.value.replace(/[^a-z0-9]+/gi, "-"));
+    if (view === "cli") {
+      csv(name.join("-") + ".csv", ["edition", "cli_rank", "language", "toolchain", ...cols.map(heading)],
+        visible.map(r => [summary.edition, r.cliRank, r.name, r.version, ...cols.map(c => c.get(r))]));
+      return;
+    }
     csv(name.join("-") + ".csv",
       ["index_version", "edition", "device", "overall_rank", "language", "toolchain", "overall_score", "coverage_percent",
         "overall_lower_bound", "overall_upper_bound", "best_possible_rank", "worst_possible_rank",

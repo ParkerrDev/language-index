@@ -47,7 +47,7 @@ const LI = (() => {
     return el("img", { class: "logo" + (cls ? " " + cls : ""), src: root + "logos/" + lang.g, alt: "", loading: "lazy", width: 20, height: 20 });
   }
 
-  // rows: [{lang, v}] where v is the seven-value row. Sorted here, best first.
+  // v holds a CLI row or the selected overall score and its bounds.
   // opts.base is C's row, so the scores hold when C itself is not among the rows.
   function chart(box, rows, measure, opts = {}) {
     const c = opts.base || rows.find(r => r.lang.n === "C").v;
@@ -58,20 +58,25 @@ const LI = (() => {
         el("button", { class: "linkish", type: "button", text: "Show all", onclick: () => picked.set(() => true) })));
       return [];
     }
-    const top = Math.max(50, ...shown.map(r => r.s));
+    const ref = measure.score(c, c);
+    const top = Math.max(ref, ...shown.map(r => r.s)) || 1;
     const look = opts.look || {};
     const cols = el("div", {
       class: "cols" + (!opts.limit && shown.length <= 24 ? " few" : "") + (look.values === false ? " novals" : "") + (look.ref === false ? " noref" : ""),
-      style: `--ref:${(50 / top).toFixed(4)}` + (look.label ? `;--label:${look.label}px` : ""),
+      style: `--ref:${(ref / top).toFixed(4)}` + (look.label ? `;--label:${look.label}px` : ""),
     }, el("div", { class: "ref" }));
     for (const { lang, v, s } of shown) {
       cols.append(el("a", {
-        class: "col" + (lang.n === "C" ? " base" : ""), href: root + "languages/" + lang.s + "/",
+        class: "col" + (lang.n === "C" && !measure.overall ? " base" : ""),
+        href: root + "languages/" + lang.s + "/" + (measure.overall ? "#overall" : ""),
         style: `--h:${(100 * s / top).toFixed(2)}` + (lang.c ? `;--c:${lang.c}` : ""),
-        title: `${lang.n}: ${measure.text(v)}` + (measure.key === "index" ? "" : ` (score ${fmt.score(s)})`),
+        title: measure.overall ? `${lang.n} · ${s.toFixed(2)} points · ${+v.coverage.toFixed(1)}% measured`
+          : `${lang.n}: ${measure.text(v)}` + (measure.key === "index" ? "" : ` (score ${fmt.score(s)})`),
         onclick: opts.pick ? e => { e.preventDefault(); opts.pick(lang); } : null,
       },
-        el("span", { class: "stack" }, el("span", { class: "val", text: measure.text(v) }), el("span", { class: "fill" })),
+        el("span", { class: "stack" }, el("span", { class: "val", text: measure.text(v) }), el("span", {
+          class: measure.overall ? "fill missing" : "fill", style: measure.overall ? `--missing:${100 * (s - v.low) / top}` : null,
+        })),
         logo(lang), el("span", { class: "name" }, el("span", { text: lang.n }))));
     }
     box.replaceChildren(cols);
@@ -260,6 +265,7 @@ const LI = (() => {
       // The shorter of the two lists goes in a link.
       query() {
         if (!hidden.size) return "";
+        if (hidden.size === all.length) return "only=none";
         const shown = all.filter(l => !hidden.has(l.s)).map(l => l.s);
         return shown.length <= hidden.size ? "only=" + shown.join(",") : "hide=" + [...hidden].join(",");
       },
@@ -294,17 +300,19 @@ const LI = (() => {
   }
 
   // "40 of 83 languages": search, tick and untick, or take a preset.
-  function selector(host) {
-    const { all } = picked;
+  function selector(host, languages = () => picked.all, rank = l => l.r) {
     const wrap = el("div", { class: "picker free" });
     const button = el("button", { class: "btn sel", type: "button", "aria-haspopup": "dialog" });
     const label = () => {
-      button.replaceChildren(el("span", { text: `${picked.count()} of ${all.length} languages` }), icon("down"));
-      button.classList.toggle("on", picked.count() !== all.length);
+      const all = languages(), count = all.filter(picked.has).length;
+      button.replaceChildren(el("span", { text: count === all.length ? `${count} languages` : `${count} of ${all.length}` }), icon("down"));
+      button.classList.toggle("on", count !== all.length);
     };
     let refresh = () => {};
     popover(wrap, button, () => {
       const input = el("input", { type: "search", placeholder: "Search languages", autocomplete: "off", spellcheck: "false", "aria-label": "Search languages" });
+      const all = languages();
+      const ranks = new Map(all.map((l, i) => [l, rank(l, i)]));
       const list = el("div", { class: "checks" });
       const draw = () => {
         const found = all.filter(l => matches(l, input.value));
@@ -312,7 +320,7 @@ const LI = (() => {
           const box = el("input", { type: "checkbox", value: l.s });
           box.checked = picked.has(l);
           box.addEventListener("change", () => picked.toggle(l));
-          return el("label", {}, box, logo(l), el("span", { text: l.n }), el("small", { text: "#" + l.r }));
+          return el("label", {}, box, logo(l), el("span", { text: l.n }), el("small", { text: "#" + ranks.get(l) }));
         }) : [el("div", { class: "none", text: "No language matches" })]));
       };
       const preset = (text, keep) => el("button", { class: "chip", type: "button", text, onclick: () => { picked.set(keep); draw(); } });
@@ -320,13 +328,14 @@ const LI = (() => {
       refresh = () => { for (const box of list.querySelectorAll("input")) box.checked = !picked.hidden(box.value); };
       draw();
       return el("div", { class: "pop wide", role: "dialog", "aria-label": "Choose languages" }, input,
-        el("div", { class: "chips" }, preset("Top 10", l => l.r <= 10), preset("Top 25", l => l.r <= 25),
+        el("div", { class: "chips" }, preset("Top 10", l => ranks.get(l) <= 10), preset("Top 25", l => ranks.get(l) <= 25),
           preset("All", () => true), preset("None", () => false)), list);
     });
     picked.watch(() => { label(); refresh(); });
     label();
     wrap.append(button);
     host.append(wrap);
+    return label;
   }
 
   // A scroll bar that is always there to see and grab, with a step button at each end.
@@ -341,7 +350,7 @@ const LI = (() => {
       const span = box.scrollWidth - box.clientWidth;
       bar.hidden = span <= 1;
       if (bar.hidden) return;
-      const size = Math.max(box.clientWidth / box.scrollWidth, 0.06);
+      const size = Math.min(1, Math.max(box.clientWidth / box.scrollWidth, 36 / track.clientWidth));
       thumb.style.width = (size * 100).toFixed(2) + "%";
       thumb.style.left = (box.scrollLeft / span * (1 - size) * 100).toFixed(2) + "%";
       back.disabled = box.scrollLeft <= 0;
@@ -350,7 +359,7 @@ const LI = (() => {
     let grab = null;
     thumb.addEventListener("pointerdown", e => { grab = { x: e.clientX, left: box.scrollLeft }; thumb.setPointerCapture(e.pointerId); e.preventDefault(); });
     thumb.addEventListener("pointermove", e => {
-      if (grab) box.scrollLeft = grab.left + (e.clientX - grab.x) * box.scrollWidth / track.clientWidth;
+      if (grab) box.scrollLeft = grab.left + (e.clientX - grab.x) * (box.scrollWidth - box.clientWidth) / Math.max(1, track.clientWidth - thumb.offsetWidth);
     });
     thumb.addEventListener("pointerup", () => { grab = null; });
     track.addEventListener("pointerdown", e => {

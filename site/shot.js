@@ -91,18 +91,18 @@ const Shot = (() => {
   }
 
   // rows: [{lang, v, s}] best first, as the chart on the page has them.
-  async function bars({ title, note, foot, rows, measure, look }) {
+  async function bars({ title, note, foot, rows, measure, look, ref }) {
     await ready();
     const t = theme(), n = rows.length;
     const step = Math.max(30, Math.min(64, 1120 / n)), wide = Math.min(step - 6, 44);
     const w = Math.max(760, Math.round(n * step + PAD * 2));
     const top = PAD + 86, stack = 300, h = top + stack + 36 + 104 + 64;
     const [c, g] = sheet(w, h, t, { title, note, foot });
-    const peak = Math.max(50, ...rows.map(r => r.s));
+    const peak = Math.max(ref, ...rows.map(r => r.s)) || 1;
     const imgs = await Promise.all(rows.map(r => mark(r.lang)));
     const size = look.label || 12, stripes = hatch(g, t);
     if (look.ref !== false) {
-      const y = top + stack * (1 - 50 / peak);
+      const y = top + stack * (1 - ref / peak);
       g.strokeStyle = t.faint; g.setLineDash([5, 4]);
       g.beginPath(); g.moveTo(PAD, y); g.lineTo(w - PAD, y); g.stroke();
       g.setLineDash([]);
@@ -110,8 +110,16 @@ const Shot = (() => {
     rows.forEach(({ lang, v, s }, i) => {
       const cx = PAD + i * step + step / 2, tall = Math.max(2, stack * s / peak), y = top + stack - tall;
       box(g, cx - wide / 2, y, wide, tall, [5, 5, 2, 2]);
-      if (lang.n === "C") { g.fillStyle = stripes; g.fill(); g.strokeStyle = t.ink; g.stroke(); }
+      if (lang.n === "C" && !measure.overall) { g.fillStyle = stripes; g.fill(); g.strokeStyle = t.ink; g.stroke(); }
       else { g.fillStyle = lang.c || t.neutral; g.fill(); }
+      if (measure.overall && s > v.low) {
+        g.save();
+        g.clip();
+        g.fillStyle = stripes;
+        g.globalAlpha = 0.6;
+        g.fillRect(cx - wide / 2, y, wide, stack * (s - v.low) / peak);
+        g.restore();
+      }
       if (look.values !== false) {
         g.fillStyle = t.text; g.font = font(size - 1, 500); g.textAlign = "center";
         g.fillText(measure.text(v), cx, y - 5);

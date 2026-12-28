@@ -290,13 +290,11 @@ class Builder:
 <div>
 <p class="snapshot">Edition {s["edition"]} · {self.snapshot()}</p>
 <h1>Which language should your agent write?</h1>
+</div>
+<div>
 <p class="lede">We tested {s["languages"]} languages on <a href="programs/">{s["shared"]} programs</a>. Scores include build time, runtime, CPU and memory use, source tokens and compiler checks.</p>
 <p class="actions"><button class="btn primary" type="button" id="run-open" aria-expanded="false" aria-controls="run">{TERMINAL}Run locally</button><a class="btn" href="submit/">{PLUS}Add a language</a></p>
 </div>
-<figure class="leaders">
-<figcaption><a href="#overall" id="leaders-title">Overall score</a><span>Stripes show points for missing tests</span></figcaption>
-<div id="leaders"></div>
-</figure>
 </div>
 <div class="runbox" id="run" hidden>
 <div class="panel-head">
@@ -309,11 +307,30 @@ class Builder:
 <p class="sub" id="kit-note" hidden>Linux x86-64 with Python 3.10 or later runs {E(", ".join(kit))}. macOS and other Linux CPUs run C and Python with a C compiler. The script saves results in a new folder. It installs nothing and uploads nothing. <a href="bench.py">Read the installer</a> · <a href="{REPO}#run-the-benchmarks">More options</a></p>
 </div>
 </section>
+<section class="panel" id="chart-panel" aria-labelledby="chart-title">
+<div class="panel-head">
+<div class="chart-heading">
+<h2 id="chart-title">Overall score</h2>
+<label class="select" id="chart-host"><span class="sr">Chart device</span><select id="chart-device"></select></label>
+<p class="sub"><span id="chart-note"></span> <a href="#overall">Full table</a></p>
+</div>
+<div class="seg" id="index-mode" role="group" aria-label="Benchmark">
+<label><input type="radio" name="index" value="overall" checked>Overall v{s["studyVersion"]}</label>
+<label><input type="radio" name="index" value="cli">Classic CLI</label>
+</div>
+</div>
+<div class="toolbar">
+<div class="seg" id="chart-measure" role="tablist" aria-label="Measure"></div>
+<div id="chart-select"></div><div class="kit" id="chart-tools"></div>
+</div>
+<div class="scroller" id="chart" tabindex="0" aria-label="Languages ranked by score. Scroll sideways." aria-describedby="chart-note"></div>
+</section>
+<section class="trio" id="highlights" aria-label="Leaders by measure"></section>
 <section class="panel workflow" id="overall">
 <div class="panel-head">
-<div><h2>Overall leaderboard <a class="version" href="method/#overall" aria-label="Scoring method v{s["studyVersion"]}">v{s["studyVersion"]}</a></h2>
+<div><h2><span id="board-title">Overall leaderboard</span> <a id="board-version" class="version" href="method/#overall" aria-label="Scoring method v{s["studyVersion"]}">v{s["studyVersion"]}</a></h2>
 <p class="sub" id="overall-note"></p></div>
-<a class="sub" href="method/#overall">Scoring</a>
+<a class="sub" id="board-method" href="method/#overall">Scoring</a>
 </div>
 <div class="toolbar">
 <div class="controls">
@@ -322,7 +339,7 @@ class Builder:
 <label class="select named" hidden><span>Compare</span><select id="device-metric"></select></label>
 <label class="select named" hidden><span>Programs</span><select id="scope"></select></label>
 </div>
-<div class="controls"><label class="search inline"><span class="sr">Filter overall results</span><input id="overall-search" type="search" placeholder="Filter languages" autocomplete="off" spellcheck="false"></label>
+<div class="controls"><label class="search inline"><span class="sr">Filter languages</span><input id="overall-search" type="search" placeholder="Filter languages" autocomplete="off" spellcheck="false"></label>
 <div id="board-select" hidden></div>
 <button id="overall-csv" type="button" class="btn">CSV</button><div class="kit" id="board-tools"></div></div></div>
 <label class="sub" hidden><input id="device-single" type="checkbox"> Include languages measured on only one device</label>
@@ -331,18 +348,9 @@ class Builder:
 <div class="board-foot"><p class="sub" id="overall-status" role="status"></p>
 <p class="sub"><a href="development/">Application trials</a> · <a href="data/overall.json" download>Score data</a></p></div>
 </section>
-<section id="cli">
+<section id="cli" hidden>
 <div class="panel-head"><div><h2>Command-line programs</h2>
 <p class="sub">{s["programs"]} programs on Strixy · {s["launches"]:,} timed runs · <a href="method/#cli">CLI scoring</a></p></div></div>
-<div class="trio" id="highlights"></div>
-<section class="panel" id="chart-panel">
-<div class="panel-head">
-<div><h2 id="chart-title">CLI index</h2><p id="chart-note" class="sub"></p></div>
-<div class="seg" id="chart-measure" role="tablist" aria-label="Measure"></div>
-</div>
-<div class="toolbar"><div id="chart-select"></div><div class="kit" id="chart-tools"></div></div>
-<div class="scroller" id="chart" tabindex="0" aria-label="The chosen languages, best first. Scroll sideways."></div>
-</section>
 <section class="panel" id="versus-panel">
 <div class="panel-head">
 <div><h2>CLI comparison</h2><p class="sub" id="versus-note"></p></div>

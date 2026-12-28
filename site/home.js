@@ -39,7 +39,13 @@
     score: (v, c) => against(v[7], c[7]), text: v => fmt.msn(v[7]) };
   const wide = [...measures, startup];
   const all = langs.map(l => ({ lang: l, v: [...LI.values(l), l.st] }));
-  const baseRow = all.find(r => r.lang === base).v;
+  const study = LI.data.agentic;
+  const scores = ["Score", ...Object.keys(study.groups)].map(label => ({
+    key: label.toLowerCase(), label, overall: true,
+    title: label === "Score" ? "Overall score" : label + " score",
+    score: v => v.score, text: v => fmt.score(v.score),
+    note: "Stripes show half credit for missing tests.",
+  }));
 
   // How things are drawn is the reader's own choice: it stays on this device and out of links.
   const look = { label: 12, values: true, ref: true, names: "frontier" };
@@ -49,7 +55,7 @@
   // What is shown is part of the address, so the address bar and every copied link reopen the same view.
   const axisKeys = ["index", "speed", "memory", "code", "startup"];
   const state = {
-    m: wide.some(m => m.key === query.get("m")) ? query.get("m") : "index",
+    m: query.get("m"),
     y: axisKeys.includes(query.get("y")) ? query.get("y") : "speed",
     x: axisKeys.includes(query.get("x")) ? query.get("x") : "code",
     front: query.get("f") === "all" ? "all" : "two",
@@ -62,7 +68,7 @@
     const put = (k, v) => parts.push(k + "=" + encodeURIComponent(v).replace(/%2C/g, ",").replace(/%3A/g, ":"));
     const overall = new URLSearchParams(location.search);
     for (const key of ["device", "view", "filter", "detail", "metric", "single", "s", "q", "order", "reverse"]) if (overall.has(key)) put(key, overall.get(key));
-    if (state.m !== "index") put("m", state.m);
+    if (state.m && state.m !== "score") put("m", state.m);
     if (picked.query()) parts.push(picked.query());
     if (state.y !== "speed" || state.x !== "code") { put("y", state.y); put("x", state.x); }
     if (state.front !== "two") put("f", state.front);
@@ -95,34 +101,74 @@
   }
 
   // Three leaders ------------------------------------------------------------
-  $("highlights").replaceChildren(...measures.slice(1).map(m => {
-    const box = el("div", { class: "scroller" });
-    chart(box, all, m, { limit: 10 });
-    return el("div", { class: "panel" },
-      el("h2", {}, el("i", { class: "dot" }), { speed: "Fastest", memory: "Lowest peak memory", code: "Fewest tokens" }[m.key]),
-      el("p", { class: "sub", text: { speed: "Milliseconds per CLI run", memory: "Peak MiB per CLI run", code: "Source tokens per CLI program" }[m.key] }), box);
-  }));
+  function highlights(classic) {
+    const cards = classic ? [
+      [measures[1], "Fastest", "Milliseconds per CLI run"],
+      [measures[2], "Lowest peak memory", "Peak MiB per CLI run"],
+      [measures[3], "Fewest tokens", "Source tokens per CLI program"],
+    ] : [
+      [scores[0], "Overall", "All measures combined"],
+      [scores.find(m => m.key === "development"), "Development", "Builds, tests and edits"],
+      [scores.find(m => m.key === "execution"), "Execution", "Runtime, CPU and memory"],
+    ];
+    $("highlights").replaceChildren(...cards.map(([m, title, note]) => {
+      const box = el("div", { class: "scroller" });
+      chart(box, chartRows(m), m, { limit: 10 });
+      return el("div", { class: "panel" },
+        el("h2", {}, el("i", { class: "dot" }), title),
+        el("p", { class: "sub", text: note }), box);
+    }));
+  }
 
   // Every language ------------------------------------------------------------
-  let measure = wide.find(m => m.key === state.m), shown = [];
+  let measure, rows = [], shown = [], device, baseRow;
   const place = LI.rail($("chart"));
-  const chartNote = () => measure.note + " The dashed line is C.";
+  const rank = (lang, i) => measure.key === "index" ? lang.r : measure.key === "score" ? rows[i].v.rank : i + 1;
+  const updatePicker = LI.selector($("chart-select"), () => rows.map(r => r.lang), rank);
+  const chartNote = () => measure.note + (look.ref ? " The dashed line marks C." : "");
   function draw() {
-    $("chart-title").textContent = measure.title;
+    $("chart-title").textContent = measure.title + (measure.overall ? "" : " · " + study.devices[device]);
     $("chart-note").textContent = chartNote();
-    shown = chart($("chart"), all.filter(r => picked.has(r.lang)), measure, { base: baseRow, look });
+    shown = chart($("chart"), rows.filter(r => picked.has(r.lang)), measure, { base: baseRow, look });
+    updatePicker();
     place();
   }
+  function chartRows(m) {
+    if (!m.overall) return all;
+    const source = device === "all" ? study.aggregate : study.hosts[device];
+    return langs.filter(l => source[l.n]).map(lang => {
+      const record = source[lang.n];
+      return { lang, v: m.key === "score" ? record : record.groups[m.label] };
+    }).sort((a, b) => source[a.lang.n].rank - source[b.lang.n].rank || a.lang.n.localeCompare(b.lang.n));
+  }
+  function chooseMeasure(m) {
+    measure = m;
+    state.m = m.key;
+    const source = chartRows(m);
+    baseRow = source.find(r => r.lang === base).v;
+    rows = source.slice().sort((a, b) => m.score(b.v, baseRow) - m.score(a.v, baseRow));
+    draw();
+    sync();
+  }
+  // The table owns the selected device and index. Sorting its columns leaves the chart alone.
+  LI.updateChart = (key, classic) => {
+    if (device === key && Boolean(measure.overall) === !classic) return;
+    device = key;
+    highlights(classic);
+    const options = classic ? wide : scores;
+    const active = options.find(m => m.key === state.m) || options[0];
+    tabs($("chart-measure"), options, active.key, chooseMeasure);
+    chooseMeasure(active);
+  };
   // Display settings restyle the bars in place, so the chart keeps its scroll position.
   function restyle() {
     const cols = $("chart").querySelector(".cols");
     if (!cols) return;
+    $("chart-note").textContent = chartNote();
     cols.classList.toggle("novals", !look.values);
     cols.classList.toggle("noref", !look.ref);
     cols.style.setProperty("--label", look.label + "px");
   }
-  tabs($("chart-measure"), wide, state.m, m => { measure = m; state.m = m.key; draw(); sync(); });
-  LI.selector($("chart-select"));
   $("chart-tools").append(
     settings(() => {
       const size = el("input", { type: "range", min: 10, max: 15, step: 1, value: look.label, "aria-label": "Label size" });
@@ -134,12 +180,20 @@
     share("chart-panel"),
     saving("image", "Download image", async () => {
       if (!shown.length) return null;
-      LI.download(named(measure.key) + ".png", await Shot.bars({ title: measure.title, note: chartNote(), foot, rows: shown, measure, look }));
+      LI.download(named(measure.key) + ".png", await Shot.bars({
+        title: measure.title + " · " + (study.devices[device] || "All devices"), note: chartNote(), foot,
+        rows: shown, measure, look, ref: measure.score(baseRow, baseRow),
+      }));
       return "Image saved";
     }),
     tool("data", "Download data", () => {
       if (!shown.length) return null;
-      LI.csv(named(measure.key) + ".csv",
+      if (measure.overall) {
+        LI.csv(named(device + "-" + measure.key) + ".csv",
+          ["index_version", "device", "measure", "place", "language", "score", "lower_bound", "upper_bound", "measured_percent"],
+          shown.map(({ lang, v }) => [study.version, device, measure.key, rank(lang, rows.findIndex(r => r.lang === lang)),
+            lang.n, v.score, v.low, v.high, v.coverage]));
+      } else LI.csv(named(measure.key) + ".csv",
         ["place", "language", "version", "index", "speed_score", "memory_score", "code_score", "ms_per_run", "peak_mb", "tokens_per_program", "startup_ms"],
         shown.map(({ lang, v }, i) => [i + 1, lang.n, lang.v, ...v.slice(0, 4), v[4], +(v[5] / 1024).toFixed(3), v[6], v[7]]));
       return "Data saved";
@@ -377,7 +431,6 @@
   })();
 
   picked.watch(() => { draw(); sync(); });
-  draw();
 
   // Not measured ----------------------------------------------------------------
   const groups = new Map();

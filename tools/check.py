@@ -25,7 +25,11 @@ def check_overall(langs, summary):
     inline = json.loads(re.search(r'<script id="data" type="application/json">(.+?)</script>', home)[1])
     study = json.loads((DIST / "data/overall.json").read_text())
     need(study == inline["agentic"] and langs == inline["langs"], "overall table differs from download")
-    need(home.index('id="overall"') < home.index('id="cli"'), "overall results must lead")
+    need(home.index('id="chart-panel"') < home.index('id="highlights"')
+         < home.index('id="overall"') < home.index('id="cli"'),
+         "show the horizontal chart before the table and classic comparisons")
+    need('name="index" value="overall" checked' in home and 'name="index" value="cli"' in home
+         and '<section id="cli" hidden>' in home, "keep classic results behind the index switch")
     need(summary["snapshotLabel"] in home and summary["snapshot"] in home, "overall snapshot")
     need(study["version"] == summary["studyVersion"] and sum(study["weights"].values()) == 100, "overall weights")
     version = f'v{study["version"]}'
