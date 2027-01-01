@@ -21,7 +21,8 @@ Python 3.11 or later, a C compiler and the toolchains under test are needed.
 See [ports.py](ports.py) for the exact commands. Pass names such as
 `C Rust Python` after the seed for a subset. Keep the C reference. The Rust
 dependency must be cached for offline Cargo. The Blood binary comes from
-`$AGENT_TOOLS/Blood/blood` or the executable search path. Metal's stream
+`$AGENT_TOOLS/Blood/blood` and Sweat comes from `$AGENT_TOOLS/Sweat/bin/sweat`
+or the executable search path. Metal's stream
 builder needs the Metal checkout on Linux x86-64 with `make cross` complete.
 The other sources run independently. No tools are downloaded or installed.
 
@@ -49,7 +50,7 @@ python3 -B -m evaluation.matched.development.archive --edition "$EDITION" \
 ```
 
 Omit an unavailable device or the optional proofs file. Proof replay uses
-CBMC (or the executable in `$CBMC`), Kani and the Metal compiler. Archiving
+CBMC (or the executable in `$CBMC`), Kani, Metal and Sweat. Archiving
 uses the study's three tiktoken encodings. The archive includes source and
 collector digests. The publication step replays the input generator, reference
 answers, trial counts, score and coverage. It cannot establish who ran a file

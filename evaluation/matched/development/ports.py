@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 PROGRAMS = HERE / "programs"
 REPO = HERE.parents[2]
 EXT = {"C": "c", "C++": "cpp", "Rust": "rs", "Go": "go", "Swift": "swift",
-       "Python": "py", "JavaScript": "js", "Blood": "blood", "Metal": "metl"}
+       "Python": "py", "JavaScript": "js", "Blood": "blood", "Metal": "metl", "Sweat": "swt"}
 EXTRA = {"Rust": ("Cargo.toml", "Cargo.lock"), "Blood": ("package.blood",)}
 BUILD = {
     "C": "cc -O3 suite.c -o suite",
@@ -21,6 +21,7 @@ BUILD = {
     "Swift": "swiftc -O suite.swift -o suite",
     "Blood": "blood build --release -o suite",
     "Metal": "python3 -B -m native.stream.build suite.metl --target x86_64-linux --input-limit 4194305 --output-limit 32 -o suite",
+    "Sweat": "sweat build suite.swt --release --strip --forbid-unsafe --no-cache --human -o suite",
 }
 RUN = {"Rust": "./target/release/suite", "JavaScript": "node suite.js", "Python": "python3 suite.py"}
 # Each bad edit targets the same audio branch in a program that has passed its controls.
@@ -28,7 +29,7 @@ UNUSED = {
     "C": "int64_t unused = prior;", "C++": "int64_t unused = prior;",
     "Python": "unused = prior", "JavaScript": "const unused = prior;",
     "Rust": "let unused = prior;", "Go": "unused := prior", "Swift": "let unused = prior",
-    "Blood": "let unused: i64 = prior", "Metal": "let unused = prior;",
+    "Blood": "let unused: i64 = prior", "Metal": "let unused = prior;", "Sweat": "let unused = prior",
 }
 
 
@@ -78,6 +79,10 @@ def commands(name, cross):
         return build, run, None
     if name == "Blood" and os.getenv("AGENT_TOOLS"):
         build[0] = str(Path(os.environ["AGENT_TOOLS"]) / "Blood/blood")
+    if name == "Sweat" and os.getenv("AGENT_TOOLS"):
+        candidate = Path(os.environ["AGENT_TOOLS"]) / "Sweat/bin/sweat"
+        if candidate.is_file():
+            build[0] = str(candidate)
     if name == "Python":
         run[0] = sys.executable
     tool = (build or run)[0]

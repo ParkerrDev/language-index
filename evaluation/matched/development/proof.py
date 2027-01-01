@@ -35,7 +35,21 @@ RULE = """spec(x,y) =
     (0 <= x <= 255 && 0 <= y <= 255 && 4*out <= 3*x+y && 3*x+y < 4*(out+1)) ||
     (!(0 <= x <= 255 && 0 <= y <= 255) && out == 0)
 """
-TOOLS = {"C": "CBMC", "C++": "CBMC", "Rust": "Kani", "Metal": "Metal"}
+SWEAT_DRIVER = """
+fn rounding(x: U8, y: U8) -> Int {
+  ensures 4 * result <= 3 * to_int(x) + to_int(y) && 3 * to_int(x) + to_int(y) < 4 * (result + 1)
+  smooth(to_int(x), to_int(y))
+}
+"""
+TOOLS = {"C": "CBMC", "C++": "CBMC", "Rust": "Kani", "Metal": "Metal", "Sweat": "Sweat"}
+
+
+def _sweat_tool():
+    if os.getenv("AGENT_TOOLS"):
+        candidate = Path(os.environ["AGENT_TOOLS"]) / "Sweat/bin/sweat"
+        if candidate.is_file():
+            return str(candidate)
+    return "sweat"
 
 
 def helper(name):
@@ -55,6 +69,10 @@ def check(name, src, folder):
         (folder / "proof.rs").write_text(src + "\n" + RUST_DRIVER)
         cmd = ["kani", "proof.rs", "--harness", "rounding"]
         good, bad = b"VERIFICATION:- SUCCESSFUL", b"VERIFICATION:- FAILED"
+    elif name == "Sweat":
+        (folder / "proof.swt").write_text("module proof\nuse std.rt (to_int)\n" + src + "\n" + SWEAT_DRIVER)
+        cmd = [_sweat_tool(), "check", "proof.swt", "--verify-contracts", "--json"]
+        good, bad = b'"proved":1,"refuted":0,"residual":0', b'"refuted":1'
     else:
         path = "proof.cpp" if name == "C++" else "proof.c"
         (folder / path).write_text("#include <stdint.h>\n" + src + "\n" + C_DRIVER)
@@ -77,7 +95,8 @@ def replay(name):
         mutant = check(name, src.replace("3 * x", "2 * x"), base)
         if (clean, mutant) != ("verified", "counterexample"):
             raise ValueError((name, clean, mutant))
-    cmd = {"Metal": [REPO / "metal"], "Kani": ["kani"], "CBMC": [os.getenv("CBMC", "cbmc")]}[TOOLS[name]]
+    cmd = {"Metal": [REPO / "metal"], "Kani": ["kani"], "CBMC": [os.getenv("CBMC", "cbmc")],
+           "Sweat": [_sweat_tool()]}[TOOLS[name]]
     return dict(tool=TOOLS[name], executable=digest(Path(shutil.which(str(cmd[0]))).read_bytes()),
                 helper=digest(src.encode()), clean=clean, mutant=mutant)
 
